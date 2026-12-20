@@ -4654,6 +4654,10 @@ class Hauptfenster(QMainWindow):
         if not an:
             self.autocq_aus("aus")
             return
+        if cwk_bandplan.notfall_aktiv():
+            self.statusBar().showMessage("Im Notfall-Modus ist AUTO-CQ aus.", 8000)
+            self._autocq_knopf()
+            return
         if getattr(self, "auto_betrieb", "qso") != "contest" or self.auf_funken():
             self._autocq_knopf()
             return
@@ -4680,6 +4684,80 @@ class Hauptfenster(QMainWindow):
                                 "jedes QSO beginnst du selbst (so verlangen es die Contest-Regeln). F12 oder Esc beendet es.", "info")
         self._autocq_uhr.start()
         self._autocq_cq()
+
+    # ---------- Notfall-Modus ----------
+    def _notfall_leiste(self):
+        """Rote Anzeige unten rechts, solange der Notfall-Modus gilt – mit Knopf zum Beenden."""
+        if getattr(self, "_nf_uhr", None) is not None:
+            return
+        self._nf_text = QLabel("")
+        self._nf_text.setStyleSheet("QLabel{background:#b91c1c; color:white; font-weight:bold; padding:2px 8px}")
+        self._nf_ende = QPushButton("Notfall beenden")
+        self._nf_ende.setStyleSheet("QPushButton{background:#fef2f2; color:#7f1d1d; padding:1px 8px}")
+        self._nf_ende.clicked.connect(self.notfall_beenden)
+        for w in (self._nf_text, self._nf_ende):
+            w.hide()
+            self.statusBar().addPermanentWidget(w)
+        self._nf_uhr = QTimer(self)
+        self._nf_uhr.setInterval(1000)
+        self._nf_uhr.timeout.connect(self._notfall_takt)
+
+    def _notfall_log(self, text):
+        import sys
+        for n in ("cwk_main", "__main__"):
+            f = getattr(sys.modules.get(n), "log", None)
+            if f:
+                f(text)
+                break
+        try:
+            self.statusBar().showMessage(text, 20000)
+        except Exception:
+            pass
+
+    def notfall_dialog(self, eltern=None):
+        """Notfall-Modus auf Wunsch einschalten: nur nach ausdrücklicher Bestätigung, zeitlich begrenzt."""
+        from PyQt5.QtWidgets import QInputDialog
+        self._notfall_leiste()
+        if cwk_bandplan.notfall_aktiv():
+            self.statusBar().showMessage("Der Notfall-Modus ist schon eingeschaltet.", 6000)
+            return
+        text = ("NUR bei Gefahr für Leben oder Gesundheit, wenn es keinen anderen Weg gibt.\n\n"
+                "Zuerst den Notruf 112 wählen.\n\n"
+                "Der Notfall-Modus hebt für %d Minuten die Sendesperren der CW-Konsole auf: Lizenzklasse, Bandplan, "
+                "Bakenbereiche. Die Verantwortung liegt bei dir. Außerhalb eines echten Notfalls ist Senden "
+                "außerhalb deiner Zulassung nicht erlaubt.\n\n"
+                "AUTO-CQ bleibt aus. Zum Einschalten NOTFALL eintippen:" % cwk_bandplan.NOTFALL_MINUTEN)
+        wort, ok = QInputDialog.getText(eltern or self, "Notfall-Modus", text)
+        if not ok or wort.strip().upper() != "NOTFALL":
+            if ok:
+                self.statusBar().showMessage("Notfall-Modus nicht eingeschaltet (Bestätigung stimmt nicht).", 8000)
+            return
+        cwk_bandplan.notfall_an()
+        if getattr(self, "autocq_an", False):
+            self.autocq_aus("Notfall-Modus")
+        self._notfall_log("NOTFALL-MODUS EIN – Sendesperren aufgehoben für %d Minuten (%s UTC)" % (
+            cwk_bandplan.NOTFALL_MINUTEN, time.strftime("%H:%M", time.gmtime())))
+        self._nf_text.show()
+        self._nf_ende.show()
+        self._nf_uhr.start()
+        self._notfall_takt()
+
+    def notfall_beenden(self):
+        self._notfall_leiste()
+        if cwk_bandplan.notfall_aktiv():
+            cwk_bandplan.notfall_aus()
+            self._notfall_log("NOTFALL-MODUS AUS – Sendesperren gelten wieder (%s UTC)" % time.strftime("%H:%M", time.gmtime()))
+        self._nf_uhr.stop()
+        self._nf_text.hide()
+        self._nf_ende.hide()
+
+    def _notfall_takt(self):
+        rest = cwk_bandplan.notfall_rest()
+        if rest <= 0:
+            self.notfall_beenden()
+            self.statusBar().showMessage("Notfall-Modus beendet – die Sendesperren gelten wieder.", 15000)
+            return
+        self._nf_text.setText("NOTFALL-MODUS – noch %d:%02d" % (rest // 60, rest % 60))
 
     def autocq_aus(self, grund=""):
         if not getattr(self, "autocq_an", False):
@@ -4717,6 +4795,9 @@ class Hauptfenster(QMainWindow):
     def _autocq_takt(self):
         if not self.autocq_an:
             self._autocq_uhr.stop()
+            return
+        if cwk_bandplan.notfall_aktiv():
+            self.autocq_aus("Notfall-Modus")
             return
         if getattr(self, "auto_betrieb", "qso") != "contest" or self.auto_aktiv:
             self.autocq_aus("Betrieb gewechselt")

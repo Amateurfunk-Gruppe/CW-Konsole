@@ -3,6 +3,12 @@ CW-Konsole – Versionen
 Die Versionsnummer steht oben im Fenstertitel.
 Bei jeder neuen Lieferung wird die letzte Zahl um 1 erhöht.
 
+v1.0.167  (20.12.2026 21:48)
+- Notfall-Knopf und Beschriftung in den Einstellungen sind jetzt rot (roter Knopf, weiße Schrift).
+
+v1.0.166  (20.12.2026 21:40)
+- Neu: Notfall-Modus (Einstellungen, Knopf „Notfall-Modus …“). Nur bei Gefahr für Leben oder Gesundheit: hebt für 30 Minuten die Sendesperren auf (Lizenzklasse, Bandplan, Bakenbereiche). Einschalten nur nach Eintippen von NOTFALL, mit Hinweis auf den Notruf 112. Rote Anzeige mit Restzeit unten rechts und Knopf zum sofortigen Beenden; danach gelten die Sperren wieder. Ein- und Ausschalten steht im Protokoll. AUTO-CQ bleibt im Notfall-Modus aus.
+
 v1.0.165  (20.12.2026 20:00)
   Update über GitHub: Die CW-Konsole sieht beim Start (nach 8 Sekunden, im Hintergrund) bei GitHub nach,
   ob es eine höhere Version gibt, und zeigt dann die Änderungen. Erst nach dem Klick auf „Jetzt aktualisieren

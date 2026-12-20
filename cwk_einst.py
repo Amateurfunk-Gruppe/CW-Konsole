@@ -196,6 +196,13 @@ class EinstellungenDialog(QDialog):
         lay.addWidget(knoepfe)
 
     # ---------- Reiter ----------
+    def _notfall(self):
+        f = getattr(self.parent(), "notfall_dialog", None)
+        if f is None:
+            QMessageBox.information(self, "Notfall", "Der Notfall-Modus ist in dieser Installation nicht verfügbar.")
+            return
+        f(self)
+
     def _update_suchen(self):
         u = getattr(self.parent(), "updater", None)
         if u is None:
@@ -222,6 +229,15 @@ class EinstellungenDialog(QDialog):
         self.klasse.setToolTip("Gesendet wird nur in den CW-Bereichen des Bandplans (IARU Region 1) auf den Bändern\n"
                                "dieser Klasse – nicht in Bakenbereichen, nicht in FT8/FT4-Fenstern, mit 0,5 kHz Abstand zum Rand.")
         fl.addRow("Lizenzklasse (Sendesperre)", self.klasse)
+        self.notfall = QPushButton("Notfall-Modus …")
+        self.notfall.setStyleSheet("QPushButton{background:#c81e1e; color:white; font-weight:bold; border:1px solid #7f1d1d; padding:5px}"
+                                   "QPushButton:hover{background:#e02424}")
+        self.notfall.setToolTip("Nur bei Gefahr für Leben oder Gesundheit: hebt die Sendesperren für 30 Minuten auf – erst "
+                                "nach ausdrücklicher Bestätigung. Zuerst 112 wählen.")
+        self.notfall.clicked.connect(self._notfall)
+        nl = QLabel("Notfall")
+        nl.setStyleSheet("color:#dc2626; font-weight:bold")
+        fl.addRow(nl, self.notfall)
         self.qrz_benutzer = QLineEdit(self.e.get("QrzBenutzer", ""))
         self.qrz_benutzer.setPlaceholderText("leer = nur die QRZ-Seite im Browser öffnen")
         self.qrz_passwort = QLineEdit(self.e.get("QrzPasswort", ""))

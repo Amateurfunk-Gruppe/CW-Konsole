@@ -7,7 +7,31 @@ Bakenbereiche und die FT8/FT4-Fenster. Zum Rand jedes Bereichs bleiben 500 Hz Ab
 (Tastung, Seitenbänder) den Bereich nicht verlässt. Die Frequenz ist die Sendefrequenz in CW (Anzeige des
 Funkgeräts)."""
 
+import time
+
 RAND_HZ = 500
+NOTFALL_MINUTEN = 30           # so lange gelten die Sperren im Notfall-Modus nicht (danach wieder alles gesperrt)
+_notfall_bis = 0.0
+
+
+def notfall_an(minuten=NOTFALL_MINUTEN):
+    """Notfall-Modus einschalten: Lizenzklasse, Bandplan und Bakenbereiche sperren für diese Zeit nicht."""
+    global _notfall_bis
+    _notfall_bis = time.time() + 60.0 * minuten
+
+
+def notfall_aus():
+    global _notfall_bis
+    _notfall_bis = 0.0
+
+
+def notfall_rest():
+    """Sekunden bis zum Ende des Notfall-Modus (0 = nicht aktiv)."""
+    return max(0.0, _notfall_bis - time.time())
+
+
+def notfall_aktiv():
+    return notfall_rest() > 0.0
 
 
 def _khz(khz):
@@ -50,6 +74,8 @@ def sendeerlaubnis(hz, klasse="N"):
     """(darf senden?, kurze Begründung). hz: Sendefrequenz des Funkgeräts (Hz) oder None (unbekannt)."""
     if not hz:
         return False, "Frequenz unbekannt (CAT)"
+    if notfall_aktiv():
+        return True, ""
     khz = hz / 1000.0
     rand = RAND_HZ / 1000.0
     for a, b in BAKEN:
