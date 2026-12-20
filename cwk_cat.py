@@ -30,6 +30,16 @@ import cwk_morse
 # CI-V-Adresse und Hamlib-Modellnummer
 MODELLE = {"Icom IC-7300": (0x94, 3073), "Icom IC-7610": (0x98, 3078), "Icom IC-705": (0xA4, 3085),
            "Icom IC-9700": (0xA2, 3081)}
+# Yaesu: nur über Hamlib (rigctld), Modellnummern nach „rigctl -l“ (Hamlib 4.5). Mit eigenem CAT-Protokoll nicht umgesetzt.
+YAESU = {"Yaesu FT-991A": 1035, "Yaesu FT-891": 1036, "Yaesu FT-710": 1049, "Yaesu FTDX-10": 1042,
+         "Yaesu FTDX-101D": 1040, "Yaesu FTDX-101MP": 1044, "Yaesu FT-950": 1028, "Yaesu FT-450D": 1046,
+         "Yaesu FTDX-3000": 1037}
+for _n, _m in YAESU.items():
+    MODELLE[_n] = (0, _m)
+
+
+def ist_yaesu(name):
+    return name in YAESU
 BETRIEBSARTEN = {0x00: "LSB", 0x01: "USB", 0x02: "AM", 0x03: "CW", 0x04: "RTTY", 0x05: "FM", 0x06: "WFM",
                  0x07: "CW-R", 0x08: "RTTY-R", 0x17: "DV"}
 
@@ -801,8 +811,15 @@ class Funkgeraet(QObject):
                 self.thread.join(timeout=3)
         self.thread = None
 
+    def yaesu_gesperrt(self):
+        """Yaesu-Geräte sind ungetestet: gesendet wird erst, wenn es in den Einstellungen freigegeben ist."""
+        return ist_yaesu(self.einst.get("Funkgeraet", "")) and not self.einst.get("YaesuSenden", False)
+
     def senden(self, text, wpm=None):
         """wpm: nur für diese Aussendung ein anderes Tempo (danach wieder das eingestellte)."""
+        if self.yaesu_gesperrt():
+            self.fertig.emit(str(text), "Senden mit Yaesu nicht freigegeben (Einstellungen → Funkgerät)")
+            return
         if wpm:
             t = _Tempo(text)
             t.wpm = int(wpm)
@@ -811,6 +828,8 @@ class Funkgeraet(QObject):
 
     def tippen(self, text):
         """Beim Tippen mitsenden: der Text kommt an die laufende getippte Aussendung (oder beginnt eine)."""
+        if self.yaesu_gesperrt():
+            return
         self.q.put(("tippen", text))
 
     def tipp_zurueck(self, n):
@@ -921,7 +940,7 @@ class Funkgeraet(QObject):
             adr = int(str(e.get("CivAdresse", "") or "%02X" % adr), 16)
         except ValueError:
             pass
-        if e.get("Verbindung") == "civ":
+        if e.get("Verbindung") == "civ" and not ist_yaesu(e.get("Funkgeraet", "")):
             return CivPort(e.get("ComPort", ""), e.get("Baud", 115200), adr)
         return Rigctld(e.get("RigctldAdresse", "localhost:4532"), e.get("ComPort", ""), e.get("Baud", 115200), modell)
 

@@ -11,6 +11,7 @@ from PyQt5.QtWidgets import (QCheckBox, QComboBox, QDialog, QDialogButtonBox, QF
                              QLabel, QLineEdit, QRadioButton, QSpinBox, QTabWidget, QVBoxLayout, QWidget,
                              QButtonGroup, QPushButton, QMessageBox, QFileDialog, QGridLayout, QPlainTextEdit, QScrollArea)
 
+import cwk_cat
 import cwk_contest
 import cwk_sprache
 
@@ -32,7 +33,7 @@ TASTUNGEN = [
 
 VORGABE = {
     "MeinRufzeichen": "", "MeinLocator": "", "MeinName": "", "MeinQTH": "",
-    "Verbindung": "rigctld", "Funkgeraet": "Icom IC-7300", "ComPort": "", "Baud": 115200, "CivAdresse": "94",
+    "Verbindung": "rigctld", "YaesuSenden": False, "Funkgeraet": "Icom IC-7300", "ComPort": "", "Baud": 115200, "CivAdresse": "94",
     "RigctldAdresse": "localhost:4532", "Tastung": "civ", "KeyerWpm": 22, "BreakIn": "semi",
     "Soundkarte": "", "AfcVon": 300, "AfcBis": 1200, "WpmMin": 5, "WpmMax": 50, "AutoTempo": True, "AfcAn": True,
     "CwPitch": 600,
@@ -270,7 +271,7 @@ class EinstellungenDialog(QDialog):
         fl = QFormLayout()
         self.rig = QComboBox()
         self.rig.setProperty("roh", True)                   # der Text ist der Wert – nicht übersetzen
-        self.rig.addItems(["Icom IC-7300", "Icom IC-7610", "Icom IC-705", "Icom IC-9700"])
+        self.rig.addItems(["Icom IC-7300", "Icom IC-7610", "Icom IC-705", "Icom IC-9700"] + sorted(cwk_cat.YAESU))
         self.rig.setCurrentText(self.e["Funkgeraet"])
         self.port = QComboBox()
         self.port.setProperty("roh", True)
@@ -285,6 +286,22 @@ class EinstellungenDialog(QDialog):
         self.civ.setMaximumWidth(60)
         self.rigctld = QLineEdit(self.e["RigctldAdresse"])
         fl.addRow("Funkgerät", self.rig)
+        self.yaesu_hinweis = QLabel("Yaesu läuft nur über Hamlib (rigctld) und ist <b>ungetestet</b>: Frequenz, Betriebsart "
+                                    "und S-Meter. Kein Spektrum des Geräts, SWR und Leistung nur, soweit Hamlib sie liefert. Das Senden bleibt "
+                                    "gesperrt, bis es unten ausdrücklich freigegeben wird. Die Baudrate muss zum Menü des "
+                                    "Funkgeräts passen (CAT RATE).")
+        self.yaesu_hinweis.setWordWrap(True)
+        self.yaesu_senden = QCheckBox("Senden mit Yaesu freigeben (ungetestet, auf eigene Verantwortung)")
+        self.yaesu_senden.setChecked(bool(self.e.get("YaesuSenden", False)))
+        fl.addRow("", self.yaesu_hinweis)
+        fl.addRow("", self.yaesu_senden)
+
+        def yaesu_umschalten(*_):
+            ya = cwk_cat.ist_yaesu(self.rig.currentText())
+            self.yaesu_hinweis.setVisible(ya)
+            self.yaesu_senden.setVisible(ya)
+        self.rig.currentTextChanged.connect(yaesu_umschalten)
+        yaesu_umschalten()
         fl.addRow("COM-Port", self.port)
         fl.addRow("Baudrate", self.baud)
         fl.addRow("CI-V-Adresse (hex)", self.civ)
@@ -874,6 +891,7 @@ class EinstellungenDialog(QDialog):
         e["QrzPasswort"] = self.qrz_passwort.text()
         e["Verbindung"] = self.verb.checkedButton().property("schluessel") if self.verb.checkedButton() else "keine"
         e["Funkgeraet"] = self.rig.currentText()
+        e["YaesuSenden"] = self.yaesu_senden.isChecked()
         e["ComPort"] = self.port.currentText().strip()
         e["Baud"] = int(self.baud.currentText())
         e["CivAdresse"] = self.civ.text().strip().upper() or "94"

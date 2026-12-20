@@ -30,7 +30,11 @@ GERAETE = {
     "Icom IC-7610": _KW_6M,
     "Icom IC-705": set(BAND),
     "Icom IC-9700": {"2", "70"},
+    "Yaesu FT-991A": set(BAND),
 }
+for _n in ("Yaesu FT-891", "Yaesu FT-710", "Yaesu FTDX-10", "Yaesu FTDX-101D", "Yaesu FTDX-101MP", "Yaesu FT-950",
+           "Yaesu FT-450D", "Yaesu FTDX-3000"):
+    GERAETE[_n] = _KW_6M
 
 
 def name(knopf):

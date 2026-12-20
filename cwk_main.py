@@ -988,6 +988,11 @@ class Anwendung(QObject):
                                            "oder nach dem Stopp (Knopf SUCHLAUF oder Esc).", 12000)
             self.f.tx_ende(text, "Suchlauf läuft")
             return False
+        if cwk_cat.ist_yaesu(self.e.get("Funkgeraet", "")) and not self.e.get("YaesuSenden", False):
+            self.f.statusBar().showMessage("Yaesu ist ungetestet – Senden erst nach Freigabe in den Einstellungen "
+                                           "(Funkgerät).", 15000)
+            self.f.tx_ende(text, "Yaesu: Senden nicht freigegeben")
+            return False
         ok, grund = cwk_bandplan.sendeerlaubnis(self.hz, self.e.get("Lizenzklasse", "N"))
         if not ok:
             log("Sendesperre: %s" % grund)
