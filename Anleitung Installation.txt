@@ -1,0 +1,106 @@
+﻿CW-Konsole – Anleitung zur Installation
+=======================================
+
+Die CW-Konsole ist ein CW-Decoder und Sendeprogramm für Windows, gebaut für den ICOM IC-7300
+(Verbindung über ein USB-Kabel: Soundkarte und COM-Port). Entwickelt von Dietmar, DN9REH.
+Freie Software unter der GNU GPL v3 (Datei LICENSE), ohne jede Gewährleistung.
+Das Programm ist noch in Entwicklung (Beta).
+
+
+Was du brauchst
+---------------
+- Windows 10 oder 11, für die Installation mit Internetverbindung
+- ICOM IC-7300, mit dem USB-Kabel am PC. Der USB-Treiber von ICOM muss installiert sein,
+  sonst erscheint kein COM-Port.
+- Deine eigene Zulassung und dein eigenes Rufzeichen. Für jede Aussendung bist du selbst verantwortlich.
+
+
+1. Ordner ablegen
+-----------------
+Den Ordner „CW Projekt“ an einen festen Platz kopieren, z. B. auf den Desktop.
+Wird der Ordner später verschoben: danach im Ordner „Desktop-Verknuepfung.bat“ doppelklicken,
+damit die Verknüpfung auf dem Desktop wieder stimmt.
+
+
+2. Installieren (nur einmal)
+----------------------------
+Im Ordner „Installieren.bat“ doppelklicken. Dabei wird:
+- Python installiert, falls es noch fehlt (von python.org, ohne Administratorrechte),
+- PyQt5, numpy, pyserial und onnxruntime installiert,
+- gefragt, ob eine neuere Visual-C++-Laufzeit von Microsoft installiert werden soll. Die braucht der
+  zweite Decoder DeepCW. Mit J fragt Windows nach dem Administratorrecht. Mit N läuft die CW-Konsole
+  trotzdem, nur ohne DeepCW.
+- die Verknüpfung „CW-Konsole“ auf den Desktop gelegt.
+Am Ende steht „Fertig“. Das Fenster mit einer beliebigen Taste schließen.
+
+
+3. IC-7300 einstellen
+---------------------
+Am Funkgerät: MENU → SET → Connectors → CI-V
+- CI-V USB Port:       Unlink from [REMOTE]
+- CI-V USB Baud Rate:  115200
+- CI-V Address:        94h (Werkseinstellung)
+
+
+4. Starten
+----------
+Doppelklick auf „CW-Konsole“ auf dem Desktop.
+
+
+5. Einstellungen
+----------------
+Im Programmfenster den Knopf „Einstellungen“ drücken.
+
+Reiter „Station“
+- Eigenes Rufzeichen, Locator, Name und QTH eintragen.
+- Lizenzklasse (Sendesperre): deine Klasse wählen (N, E oder A). Voreingestellt ist Klasse N.
+  Gesendet wird nur in den CW-Bereichen des Bandplans auf den Bändern deiner Klasse.
+- QRZ.com Benutzername und Passwort: nur nötig, wenn Name, Ort und Locator der Gegenstation
+  von QRZ.com geholt werden sollen. Kann leer bleiben.
+
+Reiter „Funkgerät“
+- Verbindung: „CI-V direkt über den COM-Port“ wählen.
+  (Voreingestellt ist „Hamlib über rigctld“ – das geht nur zusammen mit WSJT-X DX Expedition.)
+- Funkgerät:            Icom IC-7300
+- COM-Port:             der Port des IC-7300. Im Geräte-Manager unter „Anschlüsse (COM & LPT)“
+                        steht er als „Silicon Labs CP210x …“ mit der COM-Nummer dahinter.
+- Baudrate:             115200
+- CI-V-Adresse (hex):   94
+Den COM-Port kann immer nur ein Programm gleichzeitig benutzen. WSJT-X und andere Programme,
+die das Funkgerät steuern, vorher beenden.
+
+Reiter „Empfang“
+- Soundkarte (Funkgerät):       „USB Audio CODEC“ (das ist der IC-7300)
+- CW-Pitch Funkgerät (Mitte):   600 (Werkseinstellung des IC-7300)
+
+Die Einstellungen mit dem Knopf unten im Fenster speichern.
+
+
+6. Logbuch, Export und Hochladen
+--------------------------------
+Dein Logbuch liegt in deinem eigenen Benutzerordner (%APPDATA%\CW-Konsole\cw_log.adi),
+nicht im Programmordner. Deine Einstellungen liegen im selben Ordner.
+
+Seite „Logbuch“:
+- „Exportieren …“: ADIF, Cabrillo (für Conteste) und CSV.
+- „Hochladen …“:
+  - LoTW: einmalig ein LoTW-Konto bei der ARRL mit Rufzeichen-Zertifikat und das kostenlose
+    Programm TQSL (lotw.arrl.org). Im Fenster den Pfad zu TQSL und den Standort-Namen aus TQSL eintragen.
+  - QRZ.com: Knopf „API-Schlüssel …“. Den Schlüssel findest du bei QRZ.com unter
+    My Logbook → Settings. QRZ.com erlaubt das Hochladen nur mit einem Abo ab Stufe XML.
+
+
+Hilfe
+-----
+Alle Funktionen sind in der Datei README.md im Ordner beschrieben (mit dem Editor öffnen).
+Was sich je Version geändert hat, steht in Versionen.txt.
+Fragen an Dietmar, DN9REH.
+
+
+Lizenz
+------
+CW-Konsole: GNU GPL v3 (Datei LICENSE).
+DeepCW-Modell im Ordner „deepcw“: GNU AGPL-3.0 (Datei deepcw\LICENSE).
+Wer die CW-Konsole weitergibt, gibt den ganzen Ordner mit diesen Lizenzdateien weiter.
+
+73 de DN9REH

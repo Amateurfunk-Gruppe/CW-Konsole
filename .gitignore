@@ -1,0 +1,31 @@
+# Nur Programmdateien gehen zu GitHub - alles andere bleibt im Ordner.
+/*
+!/.gitignore
+!/README.md
+!/LICENSE
+!/Versionen.txt
+!/*.py
+!/*.pyw
+!/*.json
+!/cty.dat
+!/*.ico
+!/flags.zip
+!/*.jpg
+!/*.ttf
+!/Orbitron-Lizenz.txt
+!/Anleitung Installation.txt
+!/Installieren.bat
+!/Desktop-Verknuepfung.bat
+!/CW-Konsole starten.bat
+!/deepcw/
+
+# nie hochladen
+__pycache__/
+*.pyc
+*.adi
+*.ini
+*.log
+*.wav
+*.alt
+*.neu
+/_update_sicherung/
