@@ -82,6 +82,7 @@ class Anwendung(QObject):
         if self.decoder.deep is None and e["Decoder"] != "eigen":
             log("DeepCW nicht bereit – nur eigener Decoder")
         self.decoder.auto_setzen(bool(e["AutoTempo"]))
+        self.decoder.streng_setzen(bool(e.get("FestStreng", False)))
         self.decoder.afc_setzen(bool(e["AfcAn"]))
         self.decoder.mitte_setzen(e.get("CwPitch", 600))
         self.decoder.unsicher_setzen(bool(e.get("UnsicherPunkt", False)))
@@ -1886,6 +1887,7 @@ class Anwendung(QObject):
         if getattr(self, "dienste", None) is not None:
             self.dienste.einstellungen_neu()            # Rufzeichen oder Log-Datei können sich geändert haben
         self.empf.befehl("bereiche_setzen", e["AfcVon"], e["AfcBis"], e["WpmMin"], e["WpmMax"])
+        self.empf.befehl("streng_setzen", bool(e.get("FestStreng", False)))
         self.empf.befehl_intern("mehrfach_bereich", e["WpmMin"], e["WpmMax"])
         self.empf.befehl_intern("mehrfach_mein", e["MeinRufzeichen"])
         self.such.mein = (e["MeinRufzeichen"] or "").upper()

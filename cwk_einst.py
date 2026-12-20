@@ -35,7 +35,7 @@ VORGABE = {
     "MeinRufzeichen": "", "MeinLocator": "", "MeinName": "", "MeinQTH": "",
     "Verbindung": "rigctld", "YaesuSenden": False, "Funkgeraet": "Icom IC-7300", "ComPort": "", "Baud": 115200, "CivAdresse": "94",
     "RigctldAdresse": "localhost:4532", "Tastung": "civ", "KeyerWpm": 22, "BreakIn": "semi",
-    "Soundkarte": "", "AfcVon": 300, "AfcBis": 1200, "WpmMin": 5, "WpmMax": 50, "AutoTempo": True, "AfcAn": True,
+    "Soundkarte": "", "AfcVon": 300, "AfcBis": 1200, "WpmMin": 5, "WpmMax": 50, "AutoTempo": True, "FestStreng": False, "AfcAn": True,
     "CwPitch": 600,
     "Decoder": "auto",
     "Mehrfach": True, "MehrfachMax": 6,
@@ -399,6 +399,13 @@ class EinstellungenDialog(QDialog):
         fl.addRow("Soundkarte (Funkgerät)", self.snd)
         fl.addRow("AFC-Suchbereich", reihe)
         fl.addRow("CW-Pitch Funkgerät (Mitte)", self.cwpitch)
+        self.fest_streng = QCheckBox("Festes Tempo streng (AUTO aus): Tempo und Takt nie ändern")
+        self.fest_streng.setChecked(bool(self.e.get("FestStreng", False)))
+        self.fest_streng.setToolTip("Aus (Vorgabe): Ist das feste Tempo falsch oder wechselt die Station, erkennt der Decoder an\n"
+                                    "einem klaren Punkt-Strich-Muster den neuen Takt und zieht nach.\n"
+                                    "An: Bei AUTO aus bleibt der Takt unverändert, auch wenn er nicht passt. Die Pausen werden\n"
+                                    "weiter gelernt.")
+        fl.addRow("", self.fest_streng)
         self.klick = QCheckBox("Klick in den Wasserfall stimmt das Funkgerät ab (Station auf den CW-Pitch)")
         self.klick.setChecked(bool(self.e.get("KlickAbstimmen", True)))
         self.klick.setToolTip("Mit CAT: das Funkgerät wird so verstellt, dass die angeklickte Station genau auf dem\n"
@@ -905,6 +912,7 @@ class EinstellungenDialog(QDialog):
         e["KlickAbstimmen"] = self.klick.isChecked()
         e["WpmMin"], e["WpmMax"] = self.wmin.value(), self.wmax.value()
         e["Decoder"] = self.dec.currentData()
+        e["FestStreng"] = self.fest_streng.isChecked()
         e["Mitleser"] = "auto" if self.mitleser.currentData() == "auto" else bool(self.mitleser.currentData())
         e["UnsicherPunkt"] = self.unsicher.isChecked()
         e["Mehrfach"] = self.mehr.isChecked()

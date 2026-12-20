@@ -3,6 +3,9 @@ CW-Konsole – Versionen
 Die Versionsnummer steht oben im Fenstertitel.
 Bei jeder neuen Lieferung wird die letzte Zahl um 1 erhöht.
 
+v1.0.169  (20.12.2026 22:54)
+- Neu: Einstellung „Festes Tempo streng (AUTO aus): Tempo und Takt nie ändern“ (Einstellungen, Decoder). Aus (Vorgabe, wie bisher): auch bei AUTO aus findet der Decoder bei einem klar anderen Punkt-Strich-Muster den Takt wieder. An: bei AUTO aus bleibt der Takt unverändert; die Pausen werden weiter gelernt.
+
 v1.0.168  (20.12.2026 22:42)
 - Neu: Yaesu-Funkgeräte über Hamlib (rigctld): FT-991A, FT-891, FT-710, FTDX-10, FTDX-101D, FTDX-101MP, FT-950, FT-450D, FTDX-3000. Frequenz, Betriebsart und S-Meter über Hamlib; die Modellnummern sind gegen Hamlib geprüft. Kein Spektrum des Geräts. Die Yaesu-Anbindung ist ungetestet: Senden bleibt gesperrt, bis es in den Einstellungen (Funkgerät) freigegeben wird. „CI-V direkt“ gilt nur für Icom; bei Yaesu wird immer Hamlib benutzt.
 

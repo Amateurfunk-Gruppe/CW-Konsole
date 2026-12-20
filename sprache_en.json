@@ -1654,5 +1654,7 @@
  "Senden mit Yaesu freigeben (ungetestet, auf eigene Verantwortung)": "Allow transmitting with Yaesu (untested, at your own risk)",
  "Yaesu läuft nur über Hamlib (rigctld) und ist <b>ungetestet</b>: Frequenz, Betriebsart und S-Meter. Kein Spektrum des Geräts, SWR und Leistung nur, soweit Hamlib sie liefert. Das Senden bleibt gesperrt, bis es unten ausdrücklich freigegeben wird. Die Baudrate muss zum Menü des Funkgeräts passen (CAT RATE).": "Yaesu works only through Hamlib (rigctld) and is <b>untested</b>: frequency, mode and S-meter. No spectrum from the radio; SWR and power only as far as Hamlib provides them. Transmitting stays locked until you explicitly allow it below. The baud rate must match the radio's menu (CAT RATE).",
  "Notfall": "Emergency",
- "Notfall-Modus …": "Emergency mode …"
+ "Notfall-Modus …": "Emergency mode …",
+ "Festes Tempo streng (AUTO aus): Tempo und Takt nie ändern": "Strict fixed speed (AUTO off): never change speed or timing",
+ "Aus (Vorgabe): Ist das feste Tempo falsch oder wechselt die Station, erkennt der Decoder an\neinem klaren Punkt-Strich-Muster den neuen Takt und zieht nach.\nAn: Bei AUTO aus bleibt der Takt unverändert, auch wenn er nicht passt. Die Pausen werden\nweiter gelernt.": "Off (default): if the fixed speed is wrong or the station changes, the decoder recognises the new timing from a clear dot/dash pattern and follows.\nOn: with AUTO off the timing stays unchanged even if it does not fit. Pauses are still learned."
 }

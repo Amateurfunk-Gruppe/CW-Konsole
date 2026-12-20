@@ -386,6 +386,7 @@ class Tempo:
         return 1200.0 / max(1.0, self.einheit())
 
     fest = False
+    streng = False                           # fest = wirklich fest: auch der Takt wird nicht neu gefunden
 
     def element(self, ms):
         """Element lernen. Ausreißer (Bruchstücke im Rauschen, sehr lange Töne) zählen erst, wenn mehrere
@@ -394,7 +395,7 @@ class Tempo:
         # in einem ganz anderen Tempo, war das feste Tempo falsch – sonst würde jeder Strich als Punkt gelesen
         self.roh_an.append(ms)
         g = self.gefuege()
-        if g is not None and abs(math.log(g[0] / self.punkt)) > math.log(1.45):
+        if g is not None and not (self.fest and self.streng) and abs(math.log(g[0] / self.punkt)) > math.log(1.45):
             self._neu_takten(*g)
             return
         if self.fest:
@@ -1083,6 +1084,7 @@ class Decoder:
         self.sig_merk = 0.0
         self.tempo = Tempo(wpm_min=self.wpm_min, wpm_max=self.wpm_max)
         self.tempo.fest = not getattr(self, "tempo_auto", True)
+        self.tempo.streng = getattr(self, "fest_streng", False)
         if self.tempo.fest and getattr(self, "fest_takt", None):
             self.tempo.punkt, self.tempo.strich = self.fest_takt
             self.tempo.luecke = self.tempo.punkt
@@ -1208,6 +1210,12 @@ class Decoder:
         self.tempo_auto = bool(an)
         self.tempo.fest = not self.tempo_auto
         self.fest_takt = None if self.tempo_auto else (self.tempo.punkt, self.tempo.strich)
+
+    def streng_setzen(self, an):
+        """Festes Tempo (AUTO aus) streng: auch das Wiederfinden des Takts bei ganz anderem Muster ist aus. Die Pausen
+        werden weiter gelernt. Aus (Vorgabe): ein klar anderes Muster der letzten Elemente korrigiert das feste Tempo."""
+        self.fest_streng = bool(an)
+        self.tempo.streng = self.fest_streng
 
     def modus_setzen(self, modus):
         """"auto", "eigen" oder "deepcw" – im laufenden Betrieb umschaltbar."""
@@ -1475,6 +1483,7 @@ class Decoder:
             alt = self.tempo_merk[min(merk)[1]][0]
             self.tempo = copy.deepcopy(alt)
             self.tempo.fest = not getattr(self, "tempo_auto", True)
+            self.tempo.streng = getattr(self, "fest_streng", False)
             self.tempo.pausen_neu()
             # nur Startwert: ein anderer Anrufer auf fast derselben Tonhöhe kann ein ganz anderes Tempo haben,
             # deshalb bleibt die Lernzeit (sie prüft das Muster gegen diesen Startwert und korrigiert ihn)
@@ -2204,6 +2213,7 @@ class Decoder:
                 alt.punkt, alt.strich, alt.luecke = g
             self.tempo = Tempo(wpm_min=self.wpm_min, wpm_max=self.wpm_max)
             self.tempo.fest = alt.fest
+            self.tempo.streng = alt.streng
             self.tempo.zuruecksetzen(1200.0 / alt.punkt)
             self.tempo.strich = alt.strich
             self.tempo.luecke = alt.luecke
