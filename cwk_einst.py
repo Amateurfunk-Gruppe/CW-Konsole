@@ -8,7 +8,7 @@ import os
 
 from PyQt5.QtCore import Qt, QTimer
 from PyQt5.QtWidgets import (QCheckBox, QComboBox, QDialog, QDialogButtonBox, QFormLayout, QGroupBox, QHBoxLayout,
-                             QCompleter, QLabel, QLineEdit, QRadioButton, QSpinBox, QTabWidget, QVBoxLayout, QWidget,
+                             QCompleter, QDoubleSpinBox, QLabel, QLineEdit, QRadioButton, QSpinBox, QTabWidget, QVBoxLayout, QWidget,
                              QButtonGroup, QPushButton, QMessageBox, QFileDialog, QGridLayout, QPlainTextEdit, QScrollArea)
 
 import cwk_cat
@@ -22,6 +22,7 @@ DATEI = os.path.join(ORDNER, "einstellungen.json")
 VERBINDUNGEN = [
     ("civ", "CI-V direkt über den COM-Port – WSJT-X DX Expedition dabei beenden (nötig für DTR/RTS-Tastung)"),
     ("rigctld", "Hamlib über rigctld – gemeinsam mit WSJT-X DX Expedition"),
+    ("taste", "Nur Tastung über den COM-Port, ohne CAT (z. B. DigiRig) – Frequenz stellt man hier ein"),
     ("keine", "Keine – nur Empfang"),
 ]
 # Wie wird getastet?
@@ -33,7 +34,7 @@ TASTUNGEN = [
 
 VORGABE = {
     "MeinRufzeichen": "", "MeinLocator": "", "MeinName": "", "MeinQTH": "",
-    "Verbindung": "rigctld", "GeraetSenden": False, "FlrigAdresse": "localhost:12345", "Funkgeraet": "Icom IC-7300", "ComPort": "", "Baud": 115200, "CivAdresse": "94",
+    "Verbindung": "rigctld", "GeraetSenden": False, "TastFrequenzKhz": 28025.0, "FlrigAdresse": "localhost:12345", "Funkgeraet": "Icom IC-7300", "ComPort": "", "Baud": 115200, "CivAdresse": "94",
     "RigctldAdresse": "localhost:4532", "Tastung": "civ", "KeyerWpm": 22, "BreakIn": "semi",
     "Soundkarte": "", "AfcVon": 300, "AfcBis": 1200, "WpmMin": 5, "WpmMax": 50, "AutoTempo": True, "FestStreng": False, "AfcAn": True,
     "CwPitch": 600,
@@ -352,6 +353,32 @@ class EinstellungenDialog(QDialog):
         fl.addRow("Baudrate", self.baud)
         fl.addRow("CI-V-Adresse (hex)", self.civ)
         fl.addRow("rigctld-Adresse", self.rigctld)
+        self.tastfrq = QDoubleSpinBox()
+        self.tastfrq.setDecimals(1)
+        self.tastfrq.setRange(100.0, 450000.0)
+        self.tastfrq.setSingleStep(1.0)
+        self.tastfrq.setSuffix(" kHz")
+        self.tastfrq.setValue(float(self.e.get("TastFrequenzKhz", 28025.0)))
+        self.tastfrq.setToolTip("Nur bei „Nur Tastung“: Das Programm kennt die Frequenz des Funkgeräts nicht und bestimmt\n"
+                                "damit, ob gesendet werden darf (Lizenzklasse, Bandplan). Sie muss mit der Einstellung am\n"
+                                "Funkgerät übereinstimmen. Die Bandknöpfe im Hauptfenster ändern sie ebenfalls.")
+        fl.addRow("Frequenz (nur Tastung)", self.tastfrq)
+        self.taste_hinweis = QLabel("<b>Nur Tastung (ohne CAT):</b> Der COM-Port dient nur zum Tasten. Unter „Tastung“ DTR oder "
+                                    "RTS wählen – bei DigiRig ist eine der beiden Leitungen die PTT, welche für die Taste "
+                                    "gilt, steht in der Anleitung der Schnittstelle (nicht raten: eine falsche Leitung "
+                                    "schaltet den Sender). Frequenz und Betriebsart stellt man am Funkgerät ein; die "
+                                    "Frequenz oben muss dazu passen, sonst gilt die Sendesperre für die falsche Frequenz. "
+                                    "Erster Test an der Kunstantenne oder mit gedrosselter Leistung.")
+        self.taste_hinweis.setWordWrap(True)
+        fl.addRow("", self.taste_hinweis)
+
+        def taste_umschalten(*_):
+            t = bool(self.verb.checkedButton()) and self.verb.checkedButton().property("schluessel") == "taste"
+            for w_ in (self.tastfrq, self.taste_hinweis):
+                w_.setVisible(t)
+            fl.labelForField(self.tastfrq).setVisible(t)
+        self.verb.buttonClicked.connect(taste_umschalten)
+        taste_umschalten()
         v.addLayout(fl)
         tipp = QLabel("<b>Beide Programme gleichzeitig:</b> „Hamlib über rigctld“ wählen. Die CW-Konsole startet "
                       "rigctld aus deiner WS-Installation (dort wird nichts verändert); rigctld belegt den COM-Port "
@@ -946,6 +973,7 @@ class EinstellungenDialog(QDialog):
         rig = self.rig.currentText()
         e["Funkgeraet"] = rig if rig in cwk_cat.geraeteliste() or rig == self.rig_alt else self.rig_alt
         e["GeraetSenden"] = self.yaesu_senden.isChecked()
+        e["TastFrequenzKhz"] = self.tastfrq.value()
         e["FlrigAdresse"] = self.flrig_adr.text().strip() or "localhost:12345"
         e["ComPort"] = self.port.currentText().strip()
         e["Baud"] = int(self.baud.currentText())

@@ -1866,7 +1866,7 @@ class Anwendung(QObject):
         if e.get("EigeneTexte") != alt.get("EigeneTexte") or e.get("Baukasten") != alt.get("Baukasten"):
             self.f._bausteine_knoepfe()               # rosa Knöpfe neu beschriften, Contest-Tasten zeigen die neuen Texte
         if any(e.get(k) != alt.get(k) for k in ("Verbindung", "Funkgeraet", "ComPort", "Baud", "CivAdresse",
-                                                  "RigctldAdresse", "Tastung")):
+                                                  "RigctldAdresse", "Tastung", "TastFrequenzKhz")):
             self.rig.starten(e.m)
         else:
             if e["BreakIn"] != alt.get("BreakIn"):

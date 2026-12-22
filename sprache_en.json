@@ -1663,5 +1663,8 @@
  "Adresse des laufenden FLRig (Vorgabe localhost:12345). In FLRig muss der XML-RPC-Server laufen (Vorgabe).": "Address of the running FLRig (default localhost:12345). The XML-RPC server must be running in FLRig (default).",
  "FLRig (laufendes Programm, über Hamlib)": "FLRig (running program, via Hamlib)",
  "Empfehlung": "Recommendation",
- "Empfohlene Baudrate übernehmen": "Use recommended baud rate"
+ "Empfohlene Baudrate übernehmen": "Use recommended baud rate",
+ "Nur Tastung über den COM-Port, ohne CAT (z. B. DigiRig) – Frequenz stellt man hier ein": "Keying only via the COM port, no CAT (e.g. DigiRig) – set the frequency here",
+ "Frequenz (nur Tastung)": "Frequency (keying only)",
+ "Bei „Nur Tastung“ bitte DTR oder RTS wählen (Einstellungen → Tastung)": "With \"Keying only\" please choose DTR or RTS (Settings → Keying)"
 }

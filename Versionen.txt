@@ -3,6 +3,11 @@ CW-Konsole – Versionen
 Die Versionsnummer steht oben im Fenstertitel.
 Bei jeder neuen Lieferung wird die letzte Zahl um 1 erhöht.
 
+v1.0.172  (22.12.2026 15:27)
+- Neu: Verbindung „Nur Tastung über den COM-Port, ohne CAT“ (Einstellungen → Funkgerät), z. B. für DigiRig an einem Funkgerät ohne CAT. Der COM-Port dient nur zum Tasten über DTR oder RTS (Einstellungen → Tastung); es wird keine Antwort vom Funkgerät verlangt. Der Ton kommt wie bisher über die Soundkarte.
+- Frequenz und Betriebsart meldet das Gerät dabei nicht: Die Frequenz steht in den Einstellungen (oder wird über die Bandknöpfe gesetzt) und bestimmt die Sendesperre nach Lizenzklasse und Bandplan; sie muss mit dem Funkgerät übereinstimmen. Betriebsart gilt als CW, S-Meter fehlt.
+- DTR und RTS bleiben beim Öffnen, Beenden und bei Abbruch aus. Welche Leitung bei der Schnittstelle die Taste ist, steht in deren Anleitung – eine falsche Leitung schaltet den Sender.
+
 v1.0.171  (22.12.2026 15:21)
 - Neu: Empfehlung zur Einstellung des gewählten Funkgeräts (Einstellungen → Funkgerät). Bei Icom: CI-V-Adresse und Baudrate. Bei Hamlib-Geräten aus Hamlib selbst: mögliche Baudrate, Format, Handshake, was über Hamlib geht (S-Meter, SWR, Leistung, CW senden). Knopf „Empfohlene Baudrate übernehmen“. Die Angaben sind nicht am Gerät geprüft.
 - hamlib_modelle.json enthält jetzt diese Angaben je Modell.

@@ -661,6 +661,111 @@ class CivPort:
 
 
 # ---------------------------------------------------------------------------
+# Nur Tastung über den COM-Port (ohne CAT), z. B. DigiRig
+# ---------------------------------------------------------------------------
+class TastPort:
+    """Das Funkgerät hat kein CAT (oder es wird nicht gebraucht): Der COM-Port dient nur zum Tasten über DTR oder RTS.
+    Frequenz und Betriebsart kennt das Programm dann nicht vom Gerät: Die Frequenz ist ein Wert im Programm (Einstellungen
+    oder Bandknopf) und bestimmt, ob gesendet werden darf – sie muss mit dem Funkgerät übereinstimmen. DTR und RTS bleiben
+    beim Öffnen und Schließen aus."""
+    art = "taste"
+
+    def __init__(self, port, frequenz_hz=28025000, serial_fabrik=None):
+        self.port_name = port
+        self.hz = int(frequenz_hz or 28025000)
+        self.fabrik = serial_fabrik
+        self.s = None
+        self.name = "nur Tastung %s" % port
+
+    def oeffnen(self):
+        if not self.port_name:
+            raise CatFehler("Kein COM-Port eingestellt (Einstellungen → Funkgerät)")
+        if self.fabrik:
+            self.s = self.fabrik()
+            return
+        try:
+            import serial
+        except ImportError:
+            raise CatFehler("pyserial fehlt – bitte Installieren.bat noch einmal ausführen")
+        s = serial.Serial()
+        s.port = self.port_name
+        s.baudrate = 9600
+        s.dtr = False
+        s.rts = False
+        try:
+            s.open()
+        except Exception as e:
+            t = str(e)
+            if "Zugriff" in t or "Access" in t or "denied" in t.lower() or "PermissionError" in t:
+                raise CatFehler("%s ist belegt – läuft noch ein anderes Programm am COM-Port?" % self.port_name)
+            if "FileNotFound" in t or "nicht finden" in t or "cannot find" in t.lower():
+                raise CatFehler("%s gibt es nicht – Schnittstelle nicht angesteckt?" % self.port_name)
+            raise CatFehler("%s: %s" % (self.port_name, t))
+        self.s = s
+
+    def schliessen(self):
+        s, self.s = self.s, None
+        if s is None:
+            return
+        for n in ("dtr", "rts"):
+            try:
+                setattr(s, n, False)
+            except Exception:
+                pass
+        try:
+            s.close()
+        except Exception:
+            pass
+
+    def linie(self, welche, an):
+        if welche == "dtr":
+            self.s.dtr = bool(an)
+        else:
+            self.s.rts = bool(an)
+
+    # Das Gerät meldet nichts: feste Werte
+    def frequenz(self):
+        return self.hz
+
+    def frequenz_setzen(self, hz):
+        self.hz = int(hz)
+        return True
+
+    def betriebsart(self):
+        return "CW"
+
+    def art_filter(self):
+        return "CW", None
+
+    def cw_einstellen(self):
+        return True
+
+    def art_setzen(self, art, fil=None):
+        return art == "CW"
+
+    def keyer(self, wpm):
+        return True
+
+    def breakin(self, art):
+        return True
+
+    def breakin_lesen(self):
+        return None
+
+    def cw_pitch(self):
+        return None
+
+    def smeter(self):
+        return None
+
+    def sende_werte(self):
+        return {"tx": True}
+
+    def sendet(self):
+        return None
+
+
+# ---------------------------------------------------------------------------
 # Hamlib rigctld (TCP)
 # ---------------------------------------------------------------------------
 def rigctld_finden():
@@ -1066,6 +1171,8 @@ class Funkgeraet(QObject):
             adr = int(str(e.get("CivAdresse", "") or "%02X" % adr), 16)
         except ValueError:
             pass
+        if e.get("Verbindung") == "taste":
+            return TastPort(e.get("ComPort", ""), int(float(e.get("TastFrequenzKhz", 28025) or 28025) * 1000))
         if e.get("Verbindung") == "civ" and not ist_yaesu(e.get("Funkgeraet", "")):
             return CivPort(e.get("ComPort", ""), e.get("Baud", 115200), adr)
         return Rigctld(e.get("RigctldAdresse", "localhost:4532"), e.get("ComPort", ""), e.get("Baud", 115200), modell,
@@ -1353,7 +1460,11 @@ class Funkgeraet(QObject):
             if self.warteschlange:
                 self._job_beginnen()
             return
-        if tastung in ("dtr", "rts") and getattr(self.v, "art", "") != "civ":
+        if tastung == "civ" and getattr(self.v, "art", "") == "taste":
+            self.fertig.emit(text, "Bei „Nur Tastung“ bitte DTR oder RTS wählen (Einstellungen → Tastung)")
+            self.warteschlange = []
+            return
+        if tastung in ("dtr", "rts") and getattr(self.v, "art", "") not in ("civ", "taste"):
             self.fertig.emit(text, "DTR/RTS-Tastung braucht „CI-V direkt“ (Einstellungen → Funkgerät)")
             self.warteschlange = []
             return
