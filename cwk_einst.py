@@ -8,7 +8,7 @@ import os
 
 from PyQt5.QtCore import Qt, QTimer
 from PyQt5.QtWidgets import (QCheckBox, QComboBox, QDialog, QDialogButtonBox, QFormLayout, QGroupBox, QHBoxLayout,
-                             QLabel, QLineEdit, QRadioButton, QSpinBox, QTabWidget, QVBoxLayout, QWidget,
+                             QCompleter, QLabel, QLineEdit, QRadioButton, QSpinBox, QTabWidget, QVBoxLayout, QWidget,
                              QButtonGroup, QPushButton, QMessageBox, QFileDialog, QGridLayout, QPlainTextEdit, QScrollArea)
 
 import cwk_cat
@@ -33,7 +33,7 @@ TASTUNGEN = [
 
 VORGABE = {
     "MeinRufzeichen": "", "MeinLocator": "", "MeinName": "", "MeinQTH": "",
-    "Verbindung": "rigctld", "YaesuSenden": False, "Funkgeraet": "Icom IC-7300", "ComPort": "", "Baud": 115200, "CivAdresse": "94",
+    "Verbindung": "rigctld", "GeraetSenden": False, "FlrigAdresse": "localhost:12345", "Funkgeraet": "Icom IC-7300", "ComPort": "", "Baud": 115200, "CivAdresse": "94",
     "RigctldAdresse": "localhost:4532", "Tastung": "civ", "KeyerWpm": 22, "BreakIn": "semi",
     "Soundkarte": "", "AfcVon": 300, "AfcBis": 1200, "WpmMin": 5, "WpmMax": 50, "AutoTempo": True, "FestStreng": False, "AfcAn": True,
     "CwPitch": 600,
@@ -271,8 +271,20 @@ class EinstellungenDialog(QDialog):
         fl = QFormLayout()
         self.rig = QComboBox()
         self.rig.setProperty("roh", True)                   # der Text ist der Wert – nicht übersetzen
-        self.rig.addItems(["Icom IC-7300", "Icom IC-7610", "Icom IC-705", "Icom IC-9700"] + sorted(cwk_cat.YAESU))
+        geraete = cwk_cat.geraeteliste()
+        if self.e["Funkgeraet"] not in geraete:
+            geraete.insert(0, self.e["Funkgeraet"])
+        self.rig.addItems(geraete)
         self.rig.setCurrentText(self.e["Funkgeraet"])
+        self.rig_alt = self.e["Funkgeraet"]
+        # Suchen durch Tippen: irgendein Teil des Namens (Hersteller, Modell, Nummer)
+        self.rig.setEditable(True)
+        self.rig.setInsertPolicy(QComboBox.NoInsert)
+        vervollst = self.rig.completer()
+        vervollst.setFilterMode(Qt.MatchContains)
+        vervollst.setCaseSensitivity(Qt.CaseInsensitive)
+        vervollst.setCompletionMode(QCompleter.PopupCompletion)
+        self.rig.setMaxVisibleItems(20)
         self.port = QComboBox()
         self.port.setProperty("roh", True)
         self.port.setEditable(True)
@@ -286,22 +298,56 @@ class EinstellungenDialog(QDialog):
         self.civ.setMaximumWidth(60)
         self.rigctld = QLineEdit(self.e["RigctldAdresse"])
         fl.addRow("Funkgerät", self.rig)
-        self.yaesu_hinweis = QLabel("Yaesu läuft nur über Hamlib (rigctld) und ist <b>ungetestet</b>: Frequenz, Betriebsart "
-                                    "und S-Meter. Kein Spektrum des Geräts, SWR und Leistung nur, soweit Hamlib sie liefert. Das Senden bleibt "
+        self.yaesu_hinweis = QLabel("Dieses Gerät läuft über Hamlib (rigctld) und ist <b>ungetestet</b>: Frequenz, Betriebsart "
+                                    "und S-Meter, soweit Hamlib sie liefert. Kein Spektrum des Geräts. Das Senden bleibt "
                                     "gesperrt, bis es unten ausdrücklich freigegeben wird. Die Baudrate muss zum Menü des "
-                                    "Funkgeräts passen (CAT RATE).")
+                                    "Funkgeräts passen (CAT RATE). Mit DigiRig, SignaLink o. Ä.: das Funkgerät wählen, den "
+                                    "COM-Port des Geräts eintragen und als Soundkarte die USB-Audio des DigiRig.")
         self.yaesu_hinweis.setWordWrap(True)
-        self.yaesu_senden = QCheckBox("Senden mit Yaesu freigeben (ungetestet, auf eigene Verantwortung)")
-        self.yaesu_senden.setChecked(bool(self.e.get("YaesuSenden", False)))
+        self.yaesu_senden = QCheckBox("Senden mit diesem Gerät freigeben (ungetestet, auf eigene Verantwortung)")
+        self.yaesu_senden.setChecked(bool(self.e.get("GeraetSenden", self.e.get("YaesuSenden", False))))
+        self.flrig_adr = QLineEdit(self.e.get("FlrigAdresse", "localhost:12345"))
+        self.flrig_adr.setToolTip("Adresse des laufenden FLRig (Vorgabe localhost:12345). In FLRig muss der XML-RPC-Server "
+                                  "laufen (Vorgabe).")
         fl.addRow("", self.yaesu_hinweis)
         fl.addRow("", self.yaesu_senden)
+        self.flrig_zeile = QLabel("FLRig-Adresse")
+        fl.addRow(self.flrig_zeile, self.flrig_adr)
+
+        self.empf_text = QLabel("")
+        self.empf_text.setWordWrap(True)
+        self.empf_text.setTextFormat(Qt.RichText)
+        self.empf_knopf = QPushButton("Empfohlene Baudrate übernehmen")
+        self.empf_baud = None
+
+        def baud_uebernehmen():
+            if self.empf_baud:
+                if self.baud.findText(str(self.empf_baud)) < 0:
+                    self.baud.addItem(str(self.empf_baud))
+                self.baud.setCurrentText(str(self.empf_baud))
+        self.empf_knopf.clicked.connect(baud_uebernehmen)
+        fl.addRow("Empfehlung", self.empf_text)
+        fl.addRow("", self.empf_knopf)
+
+        def empfehlen(*_):
+            text, self.empf_baud = cwk_cat.empfehlung(self.rig.currentText())
+            self.empf_text.setText(text)
+            self.empf_text.setVisible(bool(text))
+            self.empf_knopf.setVisible(bool(self.empf_baud))
+        self.rig.currentTextChanged.connect(empfehlen)
+        self._empfehlen = empfehlen
 
         def yaesu_umschalten(*_):
-            ya = cwk_cat.ist_yaesu(self.rig.currentText())
+            name = self.rig.currentText()
+            ya = cwk_cat.nur_hamlib(name)
+            fr = name == cwk_cat.FLRIG
             self.yaesu_hinweis.setVisible(ya)
             self.yaesu_senden.setVisible(ya)
+            self.flrig_adr.setVisible(fr)
+            self.flrig_zeile.setVisible(fr)
         self.rig.currentTextChanged.connect(yaesu_umschalten)
         yaesu_umschalten()
+        empfehlen()
         fl.addRow("COM-Port", self.port)
         fl.addRow("Baudrate", self.baud)
         fl.addRow("CI-V-Adresse (hex)", self.civ)
@@ -897,8 +943,10 @@ class EinstellungenDialog(QDialog):
         e["QrzBenutzer"] = self.qrz_benutzer.text().strip()
         e["QrzPasswort"] = self.qrz_passwort.text()
         e["Verbindung"] = self.verb.checkedButton().property("schluessel") if self.verb.checkedButton() else "keine"
-        e["Funkgeraet"] = self.rig.currentText()
-        e["YaesuSenden"] = self.yaesu_senden.isChecked()
+        rig = self.rig.currentText()
+        e["Funkgeraet"] = rig if rig in cwk_cat.geraeteliste() or rig == self.rig_alt else self.rig_alt
+        e["GeraetSenden"] = self.yaesu_senden.isChecked()
+        e["FlrigAdresse"] = self.flrig_adr.text().strip() or "localhost:12345"
         e["ComPort"] = self.port.currentText().strip()
         e["Baud"] = int(self.baud.currentText())
         e["CivAdresse"] = self.civ.text().strip().upper() or "94"

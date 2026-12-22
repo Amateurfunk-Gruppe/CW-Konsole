@@ -1656,5 +1656,12 @@
  "Notfall": "Emergency",
  "Notfall-Modus …": "Emergency mode …",
  "Festes Tempo streng (AUTO aus): Tempo und Takt nie ändern": "Strict fixed speed (AUTO off): never change speed or timing",
- "Aus (Vorgabe): Ist das feste Tempo falsch oder wechselt die Station, erkennt der Decoder an\neinem klaren Punkt-Strich-Muster den neuen Takt und zieht nach.\nAn: Bei AUTO aus bleibt der Takt unverändert, auch wenn er nicht passt. Die Pausen werden\nweiter gelernt.": "Off (default): if the fixed speed is wrong or the station changes, the decoder recognises the new timing from a clear dot/dash pattern and follows.\nOn: with AUTO off the timing stays unchanged even if it does not fit. Pauses are still learned."
+ "Aus (Vorgabe): Ist das feste Tempo falsch oder wechselt die Station, erkennt der Decoder an\neinem klaren Punkt-Strich-Muster den neuen Takt und zieht nach.\nAn: Bei AUTO aus bleibt der Takt unverändert, auch wenn er nicht passt. Die Pausen werden\nweiter gelernt.": "Off (default): if the fixed speed is wrong or the station changes, the decoder recognises the new timing from a clear dot/dash pattern and follows.\nOn: with AUTO off the timing stays unchanged even if it does not fit. Pauses are still learned.",
+ "Dieses Gerät läuft über Hamlib (rigctld) und ist <b>ungetestet</b>: Frequenz, Betriebsart und S-Meter, soweit Hamlib sie liefert. Kein Spektrum des Geräts. Das Senden bleibt gesperrt, bis es unten ausdrücklich freigegeben wird. Die Baudrate muss zum Menü des Funkgeräts passen (CAT RATE). Mit DigiRig, SignaLink o. Ä.: das Funkgerät wählen, den COM-Port des Geräts eintragen und als Soundkarte die USB-Audio des DigiRig.": "This radio runs through Hamlib (rigctld) and is <b>untested</b>: frequency, mode and S-meter as far as Hamlib provides them. No spectrum from the radio. Transmitting stays locked until you explicitly allow it below. The baud rate must match the radio's menu (CAT RATE). With a DigiRig, SignaLink or similar: choose the radio, enter the COM port of the radio and use the DigiRig's USB audio as the sound card.",
+ "Senden mit diesem Gerät freigeben (ungetestet, auf eigene Verantwortung)": "Allow transmitting with this radio (untested, at your own risk)",
+ "FLRig-Adresse": "FLRig address",
+ "Adresse des laufenden FLRig (Vorgabe localhost:12345). In FLRig muss der XML-RPC-Server laufen (Vorgabe).": "Address of the running FLRig (default localhost:12345). The XML-RPC server must be running in FLRig (default).",
+ "FLRig (laufendes Programm, über Hamlib)": "FLRig (running program, via Hamlib)",
+ "Empfehlung": "Recommendation",
+ "Empfohlene Baudrate übernehmen": "Use recommended baud rate"
 }

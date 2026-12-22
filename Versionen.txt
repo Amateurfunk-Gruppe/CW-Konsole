@@ -3,6 +3,16 @@ CW-Konsole – Versionen
 Die Versionsnummer steht oben im Fenstertitel.
 Bei jeder neuen Lieferung wird die letzte Zahl um 1 erhöht.
 
+v1.0.171  (22.12.2026 15:21)
+- Neu: Empfehlung zur Einstellung des gewählten Funkgeräts (Einstellungen → Funkgerät). Bei Icom: CI-V-Adresse und Baudrate. Bei Hamlib-Geräten aus Hamlib selbst: mögliche Baudrate, Format, Handshake, was über Hamlib geht (S-Meter, SWR, Leistung, CW senden). Knopf „Empfohlene Baudrate übernehmen“. Die Angaben sind nicht am Gerät geprüft.
+- hamlib_modelle.json enthält jetzt diese Angaben je Modell.
+
+v1.0.170  (22.12.2026 15:17)
+- Neu: über 270 Funkgeräte zur Auswahl. Die Liste kommt aus dem installierten Hamlib (rigctld -l), sonst aus der mitgelieferten Liste hamlib_modelle.json. Einstellungen → Funkgerät: Tippen sucht in der Liste (Hersteller, Modell oder Nummer).
+- Neu: FLRig als Funkgerät (laufendes FLRig, Adresse in den Einstellungen, Vorgabe localhost:12345; läuft über Hamlib).
+- Geräte über Hamlib oder FLRig sind ungetestet: Das Senden bleibt gesperrt, bis es in den Einstellungen freigegeben wird.
+- Hinweis für Schnittstellen wie DigiRig oder SignaLink: das Funkgerät wählen, den COM-Port des Geräts und die USB-Audio als Soundkarte eintragen.
+
 v1.0.169  (20.12.2026 22:54)
 - Neu: Einstellung „Festes Tempo streng (AUTO aus): Tempo und Takt nie ändern“ (Einstellungen, Decoder). Aus (Vorgabe, wie bisher): auch bei AUTO aus findet der Decoder bei einem klar anderen Punkt-Strich-Muster den Takt wieder. An: bei AUTO aus bleibt der Takt unverändert; die Pausen werden weiter gelernt.
 

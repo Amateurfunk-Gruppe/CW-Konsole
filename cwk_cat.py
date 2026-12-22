@@ -15,6 +15,7 @@ Tempo des Keyers: CI-V 0x14 0x0C (0000 = 6 WPM … 0255 = 48 WPM), Break-in: CI-
 
 Die ganze Arbeit läuft in einem eigenen Thread; das Fenster bekommt Signale."""
 import glob
+import json
 import os
 import queue
 import re
@@ -38,8 +39,129 @@ for _n, _m in YAESU.items():
     MODELLE[_n] = (0, _m)
 
 
-def ist_yaesu(name):
-    return name in YAESU
+FLRIG = "FLRig (laufendes Programm, über Hamlib)"     # Hamlib-Modell 4: spricht mit dem laufenden FLRig
+FLRIG_MODELL = 4
+HAMLIB_VORSATZ = "Hamlib: "
+
+
+def hamlib_name(nr, mfg, modell):
+    return "%s%s %s [%d]" % (HAMLIB_VORSATZ, mfg, modell, nr)
+
+
+def modell_von(name):
+    """Hamlib-Modellnummer zu einem Namen der Geräteliste (Icom und Yaesu fest, FLRig, „Hamlib: … [Nr]“) oder None."""
+    if name in MODELLE:
+        return MODELLE[name][1]
+    if name == FLRIG:
+        return FLRIG_MODELL
+    m = re.search(r"\[(\d+)\]\s*$", name or "")
+    return int(m.group(1)) if name and name.startswith(HAMLIB_VORSATZ) and m else None
+
+
+def nur_hamlib(name):
+    """Alles außer den Icom-Geräten mit eigenem CI-V läuft über Hamlib – und ist nicht am Gerät geprüft."""
+    return name in YAESU or name == FLRIG or bool(name and name.startswith(HAMLIB_VORSATZ))
+
+
+ist_yaesu = nur_hamlib          # frühere Bezeichnung
+
+
+_hamlib_cache = []
+
+
+_daten_cache = {}
+
+
+def _hamlib_daten():
+    """Eigenschaften je Hamlib-Modell aus der mitgelieferten Datei (hamlib_modelle.json): {Nr: {…}}."""
+    if not _daten_cache:
+        with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "hamlib_modelle.json"), encoding="utf-8") as f:
+            for x in json.load(f)["modelle"]:
+                _daten_cache[x["nr"]] = x
+    return _daten_cache
+
+
+def empfehlung(name):
+    """(Text, empfohlene Baudrate oder None) zur Einstellung des gewählten Geräts. Die Angaben zu Hamlib-Geräten kommen
+    aus Hamlib selbst (Baudraten, Format, Handshake, was das Gerät über Hamlib kann); nichts davon ist am Gerät geprüft."""
+    nr = modell_von(name)
+    try:
+        x = _hamlib_daten().get(nr)
+    except (OSError, ValueError, KeyError, TypeError):
+        x = None
+    if name in MODELLE and MODELLE[name][0]:
+        adr = "%02X" % MODELLE[name][0]
+        return ("Empfehlung: CI-V direkt (schnell, ohne rigctld). Im Funkgerät die CI-V-Adresse %sh einstellen (Vorgabe des "
+                "Geräts), die CI-V-Baudrate gleich der Baudrate hier (115200 ist üblich) und den COM-Port des USB-Anschlusses "
+                "wählen. Soundkarte: die USB-Audio des Geräts." % adr, 115200)
+    if name == FLRIG:
+        return ("Empfehlung: FLRig starten, dort das Funkgerät einrichten und die Verbindung prüfen. Der XML-RPC-Server von "
+                "FLRig läuft in der Vorgabe auf Port 12345. COM-Port und Baudrate stellt man in FLRig ein, nicht hier. "
+                "Soundkarte: die USB-Audio des Geräts oder des DigiRig.", None)
+    if not x:
+        return ("", None)
+    t = ["Empfehlung (aus Hamlib, nicht am Gerät geprüft):"]
+    baud = None
+    if x["baud"]:
+        lo, hi = x["baud"]
+        baud = hi
+        t.append("Serielle Anbindung, Baudrate %d bis %d (%s%s). Im Funkgerät die gleiche Baudrate einstellen wie hier – "
+                 "die höchste (%d) gibt die schnellste Anzeige." % (lo, hi, x["format"], ", " + x["handshake"] if x["handshake"] else "", hi))
+    elif x["port"] == "Network link":
+        t.append("Netzanbindung statt COM-Port.")
+    t.append("Über Hamlib verfügbar: Frequenz und Betriebsart%s%s%s." % (
+        ", S-Meter" if x["smeter"] else " – <b>kein S-Meter</b>", ", SWR" if x["swr"] else "",
+        ", Sendeleistung" if x["leistung"] else ""))
+    t.append("CW senden über Hamlib: %s." % ("ja" if x["morse"] else "nein – dann Tastung über DTR/RTS (Einstellungen → Tastung)"))
+    if x["status"] and x["status"] != "Stable":
+        t.append("Status in Hamlib: %s (weniger erprobt)." % x["status"])
+    t.append("DigiRig oder SignaLink: COM-Port der Schnittstelle eintragen, Soundkarte = deren USB-Audio.")
+    return (" ".join(t), baud)
+
+
+def hamlib_modelle(neu=False):
+    """Alle Funkgeräte, die Hamlib kennt: [(Nr, Hersteller, Modell, Status)]. Zuerst aus dem installierten rigctld
+    („rigctld -l“, passt zur Version dort), sonst aus der mitgelieferten Liste hamlib_modelle.json."""
+    if _hamlib_cache and not neu:
+        return _hamlib_cache
+    liste = []
+    exe = rigctld_finden()
+    for programm in ([exe] if exe else []) + ["rigctld"]:
+        try:
+            out = subprocess.run([programm, "-l"], capture_output=True, timeout=8, text=True, errors="replace",
+                                 creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0)).stdout.splitlines()
+        except (OSError, subprocess.SubprocessError):
+            continue
+        if not out or "Mfg" not in out[0]:
+            continue
+        k = out[0]
+        c = [k.index("Mfg"), k.index("Model"), k.index("Version"), k.index("Status")]
+        for z in out[1:]:
+            try:
+                nr = int(z[:c[0]].strip())
+            except ValueError:
+                continue
+            ende = z.find("RIG_MODEL")
+            liste.append((nr, z[c[0]:c[1]].strip(), z[c[1]:c[2]].strip(), z[c[3]:ende if ende > 0 else len(z)].strip()))
+        if liste:
+            break
+    if not liste:
+        try:
+            liste = [(x["nr"], x["mfg"], x["modell"], x["status"]) for x in _hamlib_daten().values()]
+        except (OSError, ValueError, KeyError, TypeError):
+            liste = []
+    _hamlib_cache[:] = liste
+    return _hamlib_cache
+
+
+def geraeteliste():
+    """Auswahlliste für die Einstellungen: Icom (CI-V), FLRig, Yaesu, dann alle weiteren Hamlib-Geräte."""
+    fest = ["Icom IC-7300", "Icom IC-7610", "Icom IC-705", "Icom IC-9700", FLRIG] + sorted(YAESU)
+    belegt = {modell_von(n) for n in fest}
+    # Hamlib-Pseudo-Geräte (Dummy, NET rigctl, FLRig) und Doppelte weglassen
+    rest = sorted((hamlib_name(nr, mfg, mod) for nr, mfg, mod, _ in hamlib_modelle()
+                   if nr not in belegt and nr not in (1, 2)), key=str.lower)
+    return fest + rest
 BETRIEBSARTEN = {0x00: "LSB", 0x01: "USB", 0x02: "AM", 0x03: "CW", 0x04: "RTTY", 0x05: "FM", 0x06: "WFM",
                  0x07: "CW-R", 0x08: "RTTY-R", 0x17: "DV"}
 
@@ -556,7 +678,9 @@ def rigctld_finden():
 class Rigctld:
     art = "rigctld"
 
-    def __init__(self, adresse, com_port, baud, modell=3073, starten=True):
+    def __init__(self, adresse, com_port, baud, modell=3073, starten=True, geraet=None):
+        """geraet: Adresse statt COM-Port (FLRig, z. B. localhost:12345)."""
+        self.geraet = geraet
         a = (adresse or "localhost:4532").strip()
         self.host, _, p = a.rpartition(":") if ":" in a else (a, "", "4532")
         self.host = self.host or "localhost"
@@ -585,10 +709,11 @@ class Rigctld:
             if not exe:
                 raise CatFehler("rigctld läuft nicht und wurde nicht gefunden (WS-/WSJT-X-Ordner) – "
                                 "alternativ Einstellungen → Funkgerät → „CI-V direkt“")
-            if not self.com_port:
+            if not self.com_port and not self.geraet:
                 raise CatFehler("Kein COM-Port eingestellt (Einstellungen → Funkgerät)")
-            args = [exe, "-m", str(self.modell), "-r", self.com_port, "-s", str(self.baud), "-T", "127.0.0.1",
-                    "-t", str(self.port)]
+            args = [exe, "-m", str(self.modell), "-r", self.geraet or self.com_port, "-T", "127.0.0.1", "-t", str(self.port)]
+            if not self.geraet:
+                args[5:5] = ["-s", str(self.baud)]
             try:
                 self.prozess = subprocess.Popen(args, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
                                                 creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
@@ -812,13 +937,13 @@ class Funkgeraet(QObject):
         self.thread = None
 
     def yaesu_gesperrt(self):
-        """Yaesu-Geräte sind ungetestet: gesendet wird erst, wenn es in den Einstellungen freigegeben ist."""
-        return ist_yaesu(self.einst.get("Funkgeraet", "")) and not self.einst.get("YaesuSenden", False)
+        """Geräte über Hamlib/FLRig sind ungetestet: gesendet wird erst, wenn es in den Einstellungen freigegeben ist."""
+        return ist_yaesu(self.einst.get("Funkgeraet", "")) and not self.einst.get("GeraetSenden", self.einst.get("YaesuSenden", False))
 
     def senden(self, text, wpm=None):
         """wpm: nur für diese Aussendung ein anderes Tempo (danach wieder das eingestellte)."""
         if self.yaesu_gesperrt():
-            self.fertig.emit(str(text), "Senden mit Yaesu nicht freigegeben (Einstellungen → Funkgerät)")
+            self.fertig.emit(str(text), "Senden mit diesem Gerät nicht freigegeben (Einstellungen → Funkgerät)")
             return
         if wpm:
             t = _Tempo(text)
@@ -936,13 +1061,15 @@ class Funkgeraet(QObject):
         if self.fabrik:
             return self.fabrik(e)
         adr, modell = MODELLE.get(e.get("Funkgeraet", ""), (0x94, 3073))
+        modell = modell_von(e.get("Funkgeraet", "")) or modell
         try:
             adr = int(str(e.get("CivAdresse", "") or "%02X" % adr), 16)
         except ValueError:
             pass
         if e.get("Verbindung") == "civ" and not ist_yaesu(e.get("Funkgeraet", "")):
             return CivPort(e.get("ComPort", ""), e.get("Baud", 115200), adr)
-        return Rigctld(e.get("RigctldAdresse", "localhost:4532"), e.get("ComPort", ""), e.get("Baud", 115200), modell)
+        return Rigctld(e.get("RigctldAdresse", "localhost:4532"), e.get("ComPort", ""), e.get("Baud", 115200), modell,
+                       geraet=e.get("FlrigAdresse", "localhost:12345") if modell == FLRIG_MODELL else None)
 
     def _schleife(self):
         naechster_versuch = 0.0
