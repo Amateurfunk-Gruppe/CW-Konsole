@@ -350,7 +350,8 @@ UNSICHER_ELEMENT = 1.16      # Punkt oder Strich: Länge näher als dieser Fakto
 UNSICHER_KURZ = 0.5          # Element kürzer als dieser Teil eines Punktes (Störung oder abgeschnitten)
 UNSICHER_LANG = 1.5          # Element länger als so viele Striche (zwei Elemente zusammengelaufen)
 UNSICHER_SCHWACH = 0.5       # Element schwächer als dieser Teil des üblichen Pegels im Wort
-UNSICHER_PAUSE = 1.25        # Zeichenpause kürzer als dieser Faktor über der Grenze zur Pause im Zeichen
+UNSICHER_PAUSE = 1.0         # Zeichenpause kürzer als dieser Faktor über der Grenze zur Pause im Zeichen (1,0: Regel aus –
+                             # an echten Aufnahmen verdeckte sie überwiegend richtig gelesene Zeichen)
 WORT_ANTEIL = 0.5            # Wortschwelle zwischen Zeichen- und Wortpause (0,5 = Mitte, logarithmisch)
 LANG_N = 40                  # so viele Zeichen- und Wortpausen merken (eigenes Gedächtnis, ohne die Pausen im Zeichen)
 LANG_GEDAECHTNIS = 0.93      # Gewicht der älteren Zeichen-/Wortpausen (je Pause zurück)

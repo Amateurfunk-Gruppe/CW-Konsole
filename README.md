@@ -52,6 +52,10 @@ Entwickelt von Dietmar, DN9REH.
   gekürzt: jedes Wort steht da, übersetzt oder so, wie es gegeben wurde. Im Empfang bleiben englische Wörter, die
   unmittelbar an einen übersetzten Satz anschließen, stehen; Grüße und Wünsche („MERRY XMAS“, „WISH U“, „ALL THE
   BEST“, „UR FAMILY“) kommen deutsch
+  Deutscher Fließtext (Plauder-QSO in ganzen Sätzen) steht dort als deutscher Satz mit Groß- und Kleinschreibung:
+  zusammengezogene Wörter werden getrennt („HASTJADAS“ → „hast ja das“), zerrissene zusammengesetzt („KOMIS CH“ →
+  „komisch“), knapp verlesene berichtigt („NIPOL“ → „Dipol“, „UÇ“ → „und“). Abkürzungen der Funksprache (FB, DX,
+  QSO) bleiben stehen; was nicht zu erkennen ist, bleibt in Großbuchstaben. GEHÖRT links bleibt, wie gelesen.
 - Vollständige Morsetabelle mit Umlauten und Betriebszeichen (`<AR> <SK> <KN> <AS>`, `<BT>` als „=“)
 - Zweiter Decoder **DeepCW** (neuronales Netz): bekommt nur das gefasste, schmal gefilterte Signal.
   „Automatisch“ nimmt bei klarem Signal den eigenen Decoder, bei schwachem Signal oder QSB DeepCW.

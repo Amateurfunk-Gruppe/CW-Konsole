@@ -38,6 +38,7 @@ from PyQt5.QtCore import QUrl
 import cwk_vfo
 import cwk_panorama
 import cwk_baken
+import cwk_deutsch
 import cwk_englisch
 import cwk_auto
 import cwk_contest
@@ -5529,6 +5530,14 @@ class Hauptfenster(QMainWindow):
             return cwk_englisch.durchgang(woerter, eigen=True)
         if self.k_berichtigen.isChecked():
             woerter = cwk_text.berichtigen(woerter, self._bezug_calls)
+        # Deutscher Fließtext (Plauder-QSO): als Satz zeigen. Läuft das Gespräch schon auf Deutsch, gilt das auch für
+        # eine kurze Zeile – sonst fehlte sie im KLARTEXT.
+        de = cwk_deutsch.klartext([x.upper() for x in woerter], locker=getattr(self, "_klar_deutsch", False))
+        if de:
+            self._klar_deutsch = True
+            return de
+        if len(woerter) >= 8:
+            self._klar_deutsch = False
         return cwk_englisch.durchgang(woerter)
 
     def auto_anzeige(self, knopf=None, aktiv=None, betrieb=None, sprache=None, nr=None):
@@ -5640,6 +5649,7 @@ class Hauptfenster(QMainWindow):
                         zahl[w] = zahl.get(w, 0) + 1
         self._bezug_calls = {c for c, n in zahl.items() if n >= 2}
         klar = []                                 # (Farbe oder "tx", Satz) für das Feld KLARTEXT
+        self._klar_deutsch = False                # wird beim Durchgehen der Zeilen gesetzt (deutscher Fließtext)
         vor_sp = None
         for (art, text), meta in zip(self.segmente, self.seg_meta):
             sp = self._sp_wurzel(meta["sp"]) if meta.get("sp") is not None and meta["quelle"] == "haupt" else None

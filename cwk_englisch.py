@@ -189,11 +189,13 @@ _TRENNER = ("=", "BT", "<BT>", "-")
 
 @functools.lru_cache(maxsize=16384)
 def _stueck(text, streng):
-    """Ein Stück als deutscher Satz, sonst als aufgeräumter englischer Satz, sonst „“."""
+    """Ein Stück als deutscher Satz: deutscher Fließtext aufgeräumt, Funksprache übersetzt, sonst als aufgeräumter
+    englischer Satz, sonst „“."""
     w = text.split()
     if not any(len(x) > 1 for x in w):
         return ""                                             # nur einzelne Zeichen: Störung
-    return cwk_text.satz(text, streng) or klartext(w)
+    import cwk_deutsch
+    return cwk_deutsch.klartext(w) or cwk_text.satz(text, streng) or klartext(w)
 
 
 def _lesbar(x):
@@ -280,6 +282,10 @@ def durchgang(woerter, eigen=False):
             w.append(x)
     if eigen:
         return cwk_text.satz(" ".join(w), alles=True)
+    import cwk_deutsch
+    de = cwk_deutsch.klartext(w)
+    if de:
+        return de                                             # deutscher Fließtext: der ganze Durchgang als Satz
     teile = []
     for a in range(0, len(w), BLOCK):
         for t in _block(tuple(w[a:a + BLOCK]), a == 0):
