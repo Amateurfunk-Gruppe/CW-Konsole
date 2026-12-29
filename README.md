@@ -158,6 +158,10 @@ Entwickelt von Dietmar, DN9REH.
   einem bekannten ab, steht gelb „Meinst du EF8BBM (RBN: 3 Skimmer · 28024,1 kHz · vor 2 Min)?“ unter dem Rufzeichen;
   Klick übernimmt es in CALL, von selbst wird nichts geändert. Quellen: RBN bis 1 kHz neben der eigenen Frequenz
   (10 Minuten), öfter gelesene Rufzeichen im Empfang, Logbuch. Im Contest läuft das RBN dafür auch ohne offene Karte.
+  Dazu der Abgleich mit dem Signal: Die Tastung der in Frage kommenden Rufzeichen wird mit dem empfangenen Signal
+  verglichen (Schwund ausgeglichen). Passt eines deutlich besser als das gelesene, steht es vorn („passt besser zum
+  Signal“); passt ein Vorschlag schlechter, entfällt er. Ist noch kein Rufzeichen gelesen, zeigt die Zeile die
+  RBN-Station auf dieser Frequenz, deren Rufzeichen zum Signal der letzten 15 Sekunden passt („Passt zum Signal: …“).
 - Gegenstation, schon gearbeitet: im Contest rot „DUPE – in diesem Contest schon gearbeitet (Zeit, Nr.)“; sonst grün
   „✔ schon gearbeitet: 2× · zuletzt …“ mit Datum, Uhrzeit und Band (Tooltip: alle Bänder)
 - Reiter „Kalender“: Contest-Termine aus Kalenderdateien (ICS, „ICS-Datei übernehmen …“, auch mehrere; schon
@@ -432,7 +436,7 @@ Alle Änderungen je Version: [Versionen.txt](Versionen.txt)
 
 ## Voraussetzungen
 
-- Windows 10 oder 11, Python 3 (Installieren.bat installiert es bei Bedarf)
+- Windows 10 oder 11, Python 3 (Installieren.bat installiert es bei Bedarf), oder Linux mit apt (Linux Mint, Ubuntu, Debian; siehe unten)
 - Funkgerät mit USB-Soundkarte (IC-7300: „USB Audio CODEC“)
 
 ## Installation
@@ -441,9 +445,15 @@ Alle Änderungen je Version: [Versionen.txt](Versionen.txt)
 2. Einmalig **Installieren.bat** doppelklicken (PyQt5, numpy, pyserial, onnxruntime für DeepCW)
 3. **CW-Konsole** auf dem Desktop doppelklicken
 
+**Linux (Mint, Ubuntu, Debian):** Ordner entpacken, im Terminal `bash Installieren.sh` (installiert PyQt5, PortAudio,
+Hamlib und die Python-Pakete, trägt dich in die Gruppe `dialout` ein – danach einmal ab- und anmelden), dann
+`bash "CW-Konsole starten.sh"`. Der Ton kommt über PortAudio (sounddevice), der COM-Port heißt z. B. `/dev/ttyUSB0`.
+Die Einstellungen liegen in `~/.config/CW-Konsole`. Auf Linux gibt es keinen Passwortschutz wie unter Windows:
+LoTW-Kennwort und API-Schlüssel stehen in den Einstellungsdateien, nur für dein Benutzerkonto lesbar halten.
+
 Ohne Funkgerät ausprobieren: Einstellungen → Empfang → Soundkarte „Testdateien (WAV, ohne Funkgerät)“.
 
-Die eigenen Einstellungen liegen in `%APPDATA%\CW-Konsole`, nicht im Programmordner.
+Die eigenen Einstellungen liegen in `%APPDATA%\CW-Konsole` (Linux: `~/.config/CW-Konsole`), nicht im Programmordner.
 Beim ersten Start werden Rufzeichen, Locator, COM-Port und Soundkarte aus WSJT-X DX Expedition
 (bzw. aus WS.ini/WSJT-X.ini) übernommen – dort wird nur gelesen.
 

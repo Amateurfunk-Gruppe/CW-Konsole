@@ -55,7 +55,8 @@ def _winmm():
 def geraete():
     """Wiedergabegeräte als Liste von Namen (Reihenfolge = Gerätenummer)."""
     if os.name != "nt":
-        return []
+        import cwk_audio_sd
+        return cwk_audio_sd.ausgabe_geraete()
     w = _winmm()
     namen = []
     for i in range(w.waveOutGetNumDevs()):
@@ -73,9 +74,15 @@ def ist_funkgeraet(name):
 class Wiedergabe:
     """Spielt 12-kHz-Ton auf einem Wiedergabegerät. name: Gerätename oder "" für den Windows-Standard."""
 
+    def __new__(cls, name=""):
+        if os.name != "nt":                       # Linux, macOS: PortAudio
+            if ist_funkgeraet(name):
+                raise OSError("„%s“ ist der Toneingang des Funkgeräts – bitte Lautsprecher oder Kopfhörer wählen" % name)
+            import cwk_audio_sd
+            return cwk_audio_sd.SdWiedergabe(name)
+        return object.__new__(cls)
+
     def __init__(self, name=""):
-        if os.name != "nt":
-            raise OSError("Wiedergabe am PC gibt es nur unter Windows")
         if ist_funkgeraet(name):
             raise OSError("„%s“ ist der Toneingang des Funkgeräts – bitte Lautsprecher oder Kopfhörer wählen" % name)
         self.w = _winmm()

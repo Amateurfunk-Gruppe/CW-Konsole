@@ -1119,6 +1119,78 @@ def rufzeichen_vorschlag(gelesen, rbn=(), zaehl=None, log=(), mein=""):
     return [(c, q, info) for c, (_w, q, info) in liste]
 
 
+SIGNAL_MIN = 0.65          # so gut muss ein Rufzeichen zum Signal passen, damit es vorgeschlagen wird (−1 … 1)
+SIGNAL_VOR = 0.03          # … und um so viel besser als das gelesene
+SIGNAL_GEGEN = 0.0         # ein Vorschlag aus dem Textvergleich entfällt, wenn er um so viel schlechter passt
+
+
+def abgleich_kandidaten(gelesen, rbn=(), zaehl=None, log=(), mein="", hoechstens=40):
+    """Rufzeichen, die für das Signal in Frage kommen, mit ihrer Herkunft: {Rufzeichen: (Quelle, Angabe)}.
+    Aus dem RBN alle Stationen nahe der Frequenz (dort sitzt die Station), aus dem Empfang die mehrfach gelesenen,
+    aus dem Logbuch nur die, die dem gelesenen bis auf zwei Zeichen gleichen."""
+    g = (gelesen or "").upper().strip()
+    mein = (mein or "").upper().strip()
+    aus = {}
+    beste = {}
+    for c, n, khz, alter in rbn or ():
+        c = (c or "").upper()
+        if c and c != mein and c != g and (c not in beste or n > beste[c][0]):
+            beste[c] = (int(n), float(khz), float(alter))
+    for c, (n, khz, alter) in sorted(beste.items(), key=lambda kv: -kv[1][0])[:hoechstens]:
+        aus[c] = ("rbn", "RBN: %d Skimmer · %s kHz · %s" % (n, ("%.1f" % khz).replace(".", ","), _vor_min(alter)))
+    for c, z in (zaehl or {}).items():
+        c = c.upper()
+        if c not in aus and c != mein and c != g and z >= 2 and _ist_rufzeichen(c):
+            aus[c] = ("wiederholt", "%d× gelesen" % z)
+    if len(g) >= 3 and "?" not in g:
+        for c in log or ():
+            if len(aus) >= hoechstens:
+                break
+            if c not in aus and c != mein and c != g and _abstand(g, c, 2) <= 2:
+                aus[c] = ("log", "im Logbuch")
+    return aus
+
+
+def rufzeichen_vorschlag_signal(gelesen, vorschlaege, guete, kandidaten):
+    """Die Vorschläge aus dem Textvergleich (rufzeichen_vorschlag) mit dem Signal abgleichen.
+      guete      – {Rufzeichen: Übereinstimmung mit dem Signal} (cwk_abgleich), auch für das gelesene, soweit prüfbar,
+      kandidaten – {Rufzeichen: (Quelle, Angabe)} (abgleich_kandidaten).
+    Passt ein Kandidat deutlich besser zum Signal als das Gelesene, steht er vorn („passt besser zum Signal“).
+    Ein Vorschlag aus dem Textvergleich, der schlechter zum Signal passt als das Gelesene, entfällt.
+    Höchstens zwei Vorschläge; geändert wird auch hier nichts von selbst."""
+    g = (gelesen or "").upper().strip()
+    if not guete:
+        return list(vorschlaege or ())
+    g0 = guete.get(g)
+    bleibt = [(c, q, info) for c, q, info in (vorschlaege or ())
+              if c not in guete or g0 is None or guete[c] >= g0 - SIGNAL_GEGEN]
+    folge = sorted(((w, c) for c, w in guete.items() if c != g and c in kandidaten), reverse=True)
+    aus = []
+    if folge:
+        w, c = folge[0]
+        if w >= SIGNAL_MIN and (g0 is None or w >= g0 + SIGNAL_VOR):
+            aus.append((c, "signal", "%s · passt besser zum Signal" % kandidaten[c][1]))
+    for c, q, info in bleibt:
+        if all(c != x[0] for x in aus):
+            aus.append((c, q, info))
+    return aus[:2]
+
+
+SIGNAL_ALLEIN = 0.75       # ohne gelesenes Rufzeichen: so gut muss eine RBN-Station zum Signal passen
+SIGNAL_GLEICHAUF = 0.03    # … eine zweite, die fast gleich gut passt, wird mit genannt
+
+
+def signal_stationen(guete, kandidaten):
+    """Noch kein Rufzeichen gelesen: welche der Stationen (aus dem RBN nahe der Frequenz) passt zum Signal?
+    Höchstens zwei [(Rufzeichen, „signal“, Angabe)] – die zweite nur, wenn sie fast gleich gut passt."""
+    folge = sorted(((w, c) for c, w in (guete or {}).items() if c in kandidaten), reverse=True)
+    aus = []
+    for w, c in folge[:2]:
+        if w >= SIGNAL_ALLEIN and (not aus or folge[0][0] - w <= SIGNAL_GLEICHAUF):
+            aus.append((c, "signal", kandidaten[c][1]))
+    return aus
+
+
 _BESTAETIGT = frozenset("TU R QSL TNX TKS 73 EE GL CQ TEST".split())
 _NACHFRAGE = frozenset("NR? AGN AGN? ? NR RPT RPT? QTH?".split())     # die Gegenstation will etwas noch einmal haben
 

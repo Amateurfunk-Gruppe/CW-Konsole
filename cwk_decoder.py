@@ -54,7 +54,7 @@ LOK_FENSTER_MIN = 100          # Fenster des Spitzenpegels: eine Strichlänge, m
 GIPFEL_LEISE_S = 0.4           #   über dieser Grenze
 TAL_S = 3.0                    # … und nur im Tal: Elemente höchstens TAL_ANTEIL vom lautesten der letzten TAL_S s
 TAL_ANTEIL = 0.5
-SCHNELL_DB = 14.0              # … und nicht bei schnellem Schwund: Pegel der Elemente ändert sich so viele dB/s
+SCHNELL_DB = 30.0              # … und nicht bei schnellem Schwund: Pegel der Elemente ändert sich so viele dB/s
 # Empfindlichkeit, vom Funker einstellbar (wie ein Regler am Funkgerät): wie nah die Schwelle bei Schwund ans Rauschen
 # darf. Je Stufe: (TAL_ANTEIL, GIPFEL_SIGMA, SCHNELL_DB). Empfindlicher liest leise und schwankende Stationen besser,
 # bringt dafür eher falsche Zeichen aus dem Rauschen und verliert leise Anrufer neben einer lauten Station.
@@ -612,6 +612,11 @@ def _merkmal_zusammen(a, b):
     return m
 
 
+HUELL_S = 40                         # so viele Sekunden Pegelverlauf merkt sich der Decoder (Abgleich mit Rufzeichen)
+PAUSE_SCHRITT = True                 # schweigt die Station, DeepCW gleich auswerten statt auf den nächsten Takt zu warten
+PAUSE_S = 0.6                        # … nach so vielen Sekunden ohne Element
+PAUSE_EINHEITEN = 12                 # … mindestens aber so vielen Punktlängen (langsame Stationen)
+PAUSE_RAND = 0.25                    # … Rand am Ende des Fensters dabei (sonst 1,2 s)
 FUSION = True                        # Wörter beider Decoder abgleichen (für Messungen abschaltbar)
 
 
@@ -626,6 +631,8 @@ class Mischer:
         self.modus = modus
         self.wahl = [(0.0, "e")]
         self.deep_bis = 0.0
+        self.wortzeiten = deque(maxlen=160)  # (Wort, Beginn, Ende) der zuletzt ausgegebenen Wörter
+        self.ruhe_bis = -1e9                 # bis hierher hat DeepCW ausgewertet, und danach schwieg die Station
         self.woerter = []                    # (Beginn, Ende, Text, Quelle, Merkmal) – fertige Wörter
         self.merk = None                     # Merkmal des Wortes, das der eigene Decoder gerade abschließt
         self.merk_vor = None                 # Merkmal eines früheren Wortteils, der mit dem laufenden Wort verbunden wurde
@@ -820,10 +827,16 @@ class Mischer:
             return True
         return False
 
-    def deep(self, liste, bis):
+    def deep(self, liste, bis, ruhe=None):
         for t, z in liste:
             self._zeichen("d", t, z)
         self.deep_bis = max(self.deep_bis, bis)
+        if ruhe is not None:
+            self.ruhe_bis = max(self.ruhe_bis, ruhe)
+
+    def wartet(self):
+        """Liegt etwas, das auf DeepCW wartet (fertige Wörter oder ein offenes DeepCW-Wort)?"""
+        return bool(self.offen["d"]) or any(w[2] != "\n" for w in self.woerter)
 
     def _offen_d(self, jetzt):
         for i, (ts, q) in enumerate(self.wahl):
@@ -878,7 +891,7 @@ class Mischer:
             neu.append(ersatz.get(id(w), w))
         self.d_frisch.extend(d[0] for d in dw)
         for e in frei:
-            if (self._glaubwuerdig(e[2], bek) and len(e[2]) >= 2 and e[1] + 1.5 <= self.deep_bis
+            if (self._glaubwuerdig(e[2], bek) and len(e[2]) >= 2 and (e[1] + 1.5 <= self.deep_bis or e[1] <= self.ruhe_bis)
                     and not any(-0.3 <= t - e[0] <= 1.6 for t in self.d_frisch)):
                 neu.append((e[0] + vers, e[1] + vers, e[2], "d", e[4]))
                 self.fusion_n[1] += 1
@@ -904,16 +917,23 @@ class Mischer:
             # Wörter des eigenen Decoders in einem DeepCW-Abschnitt warten, bis ihr DeepCW-Gegenstück fertig sein kann
             od = self.offen["d"]
             warten = [w for w in bereit if w[3] == "e" and w[2] != "\n" and self.quelle(w[0]) == "d"
-                      and (w[1] + 1.5 > self.deep_bis or (od and od[0] <= (w[0] + w[1]) / 2.0 + 1.4))]
+                      and ((w[1] + 1.5 > self.deep_bis and w[1] > self.ruhe_bis)
+                           or (od and od[0] <= (w[0] + w[1]) / 2.0 + 1.4))]
             if warten:
+                # Was nach dem ersten wartenden Wort begann, wartet mit: sonst überholt ein späteres Wort das wartende,
+                # und das wartende fiele danach als „schon ausgegeben“ ganz weg.
+                ab = min(w[0] for w in warten)
+                warten = [w for w in bereit if w[0] > ab or any(w is x for x in warten)]
                 self.woerter.extend(warten)
                 bereit = [w for w in bereit if not any(w is x for x in warten)]
             bereit = self._fusion(bereit, self.bekannt()) if bereit else bereit
         out = []
 
-        def ausgeben(text, e, merk=None):
+        def ausgeben(text, e, merk=None, b=None):
             if not text:
                 return
+            for wort in text.split():
+                self.wortzeiten.append((wort, e if b is None else b, e))
             if self.letztes not in ("\n", " ", ""):
                 out.append(" ")
                 self.stuecke.append((" ", None))
@@ -928,7 +948,7 @@ class Mischer:
 
         def halt_los():
             if self.halt:
-                ausgeben(self.halt[0], self.halt[1], self.halt[3])
+                ausgeben(self.halt[0], self.halt[1], self.halt[3], self.halt[4] if len(self.halt) > 4 else None)
                 self.halt = None
 
         for b, e, text, q, merk in bereit:
@@ -973,7 +993,7 @@ class Mischer:
                 # Dieses Wort begann vor dem zurückgehaltenen (DeepCW liefert später): es kommt zuerst. Reicht es
                 # über das zurückgehaltene hinweg, steckt jenes schon darin und fällt weg.
                 h, self.halt = self.halt, None
-                ausgeben(text, e, merk)
+                ausgeben(text, e, merk, b)
                 if e <= h[4] - 0.15:
                     self.halt = h
                 continue
@@ -982,14 +1002,17 @@ class Mischer:
                     neu = self._verbinden(self.halt[2], roh, bek)
                     if neu:
                         merk = _merkmal_zusammen(self.halt[3], merk)
+                        b0 = self.halt[4] if len(self.halt) > 4 else b
                         self.halt = None
-                        ausgeben(neu, e, merk)
+                        ausgeben(neu, e, merk, b0)
                         continue
                 # Bruchstück + unbekanntes Stück nach knapper Wortpause: ein Wort („H“ + „ORST“ → HORST)
                 if (self._bruchstueck(self.halt[2]) and roh.isalpha() and _art(roh, True, bek) is None
                         and self._unsicher(luecke) and len(self.halt[2] + roh) <= 12):
                     roh = self.halt[2] + roh
                     merk = _merkmal_zusammen(self.halt[3], merk)
+                    if len(self.halt) > 4:
+                        b = min(b, self.halt[4])
                     self.halt = None
                     text = trennen(roh, bekannt=bek)
                 else:
@@ -1002,7 +1025,7 @@ class Mischer:
             if not ende and not nach_rapport and (self._halten(roh, text) or self._bruchstueck(roh)):
                 self.halt = (text, e, roh, merk, b)
                 continue
-            ausgeben(text, e, merk)
+            ausgeben(text, e, merk, b)
         if self.halt and (ende or (jetzt - self.halt[1] > 2.5 and not self.offen["e"] and not self.offen["d"])):
             halt_los()
         return "".join(out)
@@ -1056,6 +1079,7 @@ class Decoder:
         self.roh = np.zeros(0, dtype=np.float32)   # die letzten 2 s Ton (für einen Sprung auf ein anderes Signal)
         self.besser_seit = 0.0
         self.zz = 0                          # verarbeitete Abtastungen nach dem Herunterteilen (Zeitbasis)
+        self.huell = np.zeros(int(HUELL_S * FS2), dtype=np.float32)    # Pegel des gefassten Signals, Platz = zz
         self.mischer = Mischer(self.modus)
         self.stuecke = []                    # zuletzt ausgegeben: [(Text, Merkmal)] (siehe Mischer)
         self.wahl = "e"
@@ -1275,6 +1299,53 @@ class Decoder:
         t = self.mischer.freigeben(self.zz / FS2)
         self.stuecke = self.mischer.stuecke_abholen()
         return t
+
+    def pegelverlauf(self, von, bis):
+        """Pegel des gefassten Signals zwischen zwei Zeiten (Sekunden, Zeitbasis des Decoders) – FS2 Werte je
+        Sekunde, höchstens die letzten HUELL_S Sekunden. None, wenn dort (noch) nichts liegt."""
+        n = len(self.huell)
+        zz = self.zz
+        a = max(int(von * FS2), zz - n + 1, 1)
+        b = min(int(bis * FS2), zz)
+        if b - a < int(0.3 * FS2):
+            return None
+        return self.huell[np.arange(a, b + 1) % n].astype(float)
+
+    def signal_guete(self, gelesen, kandidaten, sekunden=15.0):
+        """Wie gut passen die Rufzeichen zu dem Signal, aus dem „gelesen“ stammt? {Rufzeichen: −1 … 1} oder None,
+        wenn das Wort nicht (mehr) zu finden ist. Ohne „gelesen“: zum Signal der letzten „sekunden“ (irgendwo darin).
+        Darf aus einem anderen Thread gerufen werden (liest nur)."""
+        import cwk_abgleich
+        if not gelesen:
+            jetzt = self.zz / FS2
+            pegel = self.pegelverlauf(jetzt - sekunden, jetzt)
+            if pegel is None or self.lernen or not self.gefasst or self.ohne_marke > sekunden - 3.0:
+                return None             # nur Rauschen: darin fände sich immer irgendein Muster
+            halb = pegel[:len(pegel) // 2 * 2].reshape(-1, 2).mean(axis=1)
+            return cwk_abgleich.vergleichen(halb, FS2 / 2.0, self.tempo.wpm(), kandidaten)
+        z = None
+        for _ in range(3):
+            try:
+                woerter = list(self.mischer.wortzeiten)
+                break
+            except RuntimeError:               # wird gerade ergänzt
+                woerter = []
+        for w, b, e in reversed(woerter):
+            if w == gelesen:
+                z = (b, e)
+                break
+        jetzt = self.zz / FS2
+        if z is None or jetzt - z[1] > HUELL_S - 8:
+            return None
+        wpm = self.tempo.wpm()
+        u = 1.2 / max(5.0, wpm)
+        # Die Zeiten sind die Anfänge des ersten und des letzten Zeichens (DeepCW stempelt rund 0,5 s später):
+        # davor Luft für den Versatz, danach für das letzte Zeichen (eine Ziffer dauert bis zu 19 Punktlängen)
+        pegel = self.pegelverlauf(z[0] - 1.0 - 4 * u, z[1] + 24 * u + 0.6)
+        if pegel is None:
+            return None
+        halb = pegel[:len(pegel) // 2 * 2].reshape(-1, 2).mean(axis=1)          # 250 Werte je Sekunde genügen
+        return cwk_abgleich.vergleichen(halb, FS2 / 2.0, wpm, kandidaten)
 
     def ende(self):
         """Am Dateiende: alles Offene ausgeben (auch was DeepCW noch zurückhält)."""
@@ -1607,9 +1678,24 @@ class Decoder:
                             or self.lern_abt >= 1.5 * FS2 and self.lern_marken >= 8):
             self._lernen_fertig()
         self._auswahl()
+        if self.marke:
+            self.pause_schritt = False
         if self.deep is not None and self.modus != "eigen" and self.deep.faellig():
             bis = self.deep.t_ende - 1.2
             self.mischer.deep(self.deep.schritt(), bis)
+        elif (PAUSE_SCHRITT and self.deep is not None and self.modus != "eigen" and not self.marke and not self.lernen
+              and not getattr(self, "pause_schritt", False) and self.mischer.wartet()
+              and max(PAUSE_S, PAUSE_EINHEITEN * self.tempo.einheit() / 1000.0, 2.0 * self.tempo.schw_wort / 1000.0)
+              <= self.ohne_marke < 2.5):
+            # Ende einer Aussendung: Das letzte Wort (im Contest die Nummer) soll nicht zwei bis drei Sekunden auf den
+            # nächsten Takt von DeepCW und dessen Rand warten – nach der Stille kommt nichts mehr, was es noch ändert.
+            self.pause_schritt = True
+            liste = self.deep.schritt(pause=PAUSE_RAND, still=self.ohne_marke)
+            if getattr(self.deep, "pause_ok", False):
+                bis = self.deep.t_ende - PAUSE_RAND
+                self.mischer.deep(liste, bis, ruhe=bis)
+            else:
+                self.mischer.deep(liste, self.deep.t_ende - 1.2)
 
     def _schwund_db(self):
         """Wie stark schwankt der Pegel der Elemente (QSB)? dB zwischen stärkstem und schwächstem halbsekündigen
@@ -1999,6 +2085,7 @@ class Decoder:
 
     def _abtastung(self, amp, y, rn=0.0):
         self.zz += 1
+        self.huell[self.zz % len(self.huell)] = amp
         if self.marke:
             self.pegel_summe += amp
             self.pegel_n += 1

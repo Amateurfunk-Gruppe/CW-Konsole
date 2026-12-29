@@ -9,7 +9,7 @@ sys.path.insert(0, HIER)
 os.chdir(HIER)
 
 # Abstürze (auch in DLLs) in eine Datei schreiben – ohne Konsolenfenster sähe man sonst nichts.
-DATEN = os.path.join(os.environ.get("APPDATA") or HIER, "CW-Konsole")
+DATEN = os.path.join(os.environ.get("APPDATA") or os.path.expanduser("~/.config"), "CW-Konsole")
 try:
     import faulthandler
     import time as _zeit

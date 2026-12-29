@@ -20,8 +20,8 @@ DATEI = os.path.join(ORDNER, "einstellungen.json")
 
 # Verbindung zum Funkgerät
 VERBINDUNGEN = [
-    ("civ", "CI-V direkt über den COM-Port – WSJT-X DX Expedition dabei beenden (nötig für DTR/RTS-Tastung)"),
-    ("rigctld", "Hamlib über rigctld – gemeinsam mit WSJT-X DX Expedition"),
+    ("civ", "CI-V direkt über den COM-Port – andere Programme am Port beenden (nötig für Band-Spektrum und DTR/RTS-Tastung)"),
+    ("rigctld", "Hamlib über rigctld (auch FLRig und andere Hamlib-Geräte) – andere Programme können das Funkgerät mitbenutzen"),
     ("taste", "Nur Tastung über den COM-Port, ohne CAT (z. B. DigiRig) – Frequenz stellt man hier ein"),
     ("keine", "Keine – nur Empfang"),
 ]
@@ -251,7 +251,7 @@ class EinstellungenDialog(QDialog):
                     "unverschlüsselt in den Einstellungen dieses PCs.")
         qh.setWordWrap(True)
         fl.addRow(qh)
-        hinweis = QLabel("Rufzeichen und Locator werden beim ersten Start aus WSJT-X DX Expedition bzw. WS übernommen.")
+        hinweis = QLabel("Rufzeichen und Locator werden beim ersten Start aus WSJT-X übernommen, falls es installiert ist.")
         hinweis.setWordWrap(True)
         fl.addRow(hinweis)
         return w
@@ -380,10 +380,11 @@ class EinstellungenDialog(QDialog):
         self.verb.buttonClicked.connect(taste_umschalten)
         taste_umschalten()
         v.addLayout(fl)
-        tipp = QLabel("<b>Beide Programme gleichzeitig:</b> „Hamlib über rigctld“ wählen. Die CW-Konsole startet "
-                      "rigctld aus deiner WS-Installation (dort wird nichts verändert); rigctld belegt den COM-Port "
-                      "allein. In WSJT-X DX Expedition als Funkgerät „Hamlib NET rigctl“ mit localhost:4532 "
-                      "einstellen.")
+        tipp = QLabel("<b>Mehrere Programme gleichzeitig am Funkgerät</b> (z. B. ein FT8-Programm): „Hamlib über rigctld“ "
+                      "wählen. Die CW-Konsole startet rigctld selbst (Windows: aus einer WSJT-X-/Hamlib-Installation, "
+                      "Linux: aus dem Paket libhamlib-utils; dort wird nichts verändert); rigctld belegt das Gerät "
+                      "allein. Das andere Programm stellt man auf „Hamlib NET rigctl“ mit localhost:4532. "
+                      "Das Band-Spektrum gibt es nur mit „CI-V direkt“.")
         tipp.setWordWrap(True)
         v.addWidget(tipp)
         v.addStretch(1)
@@ -415,7 +416,7 @@ class EinstellungenDialog(QDialog):
         v.addLayout(fl)
         warn = QLabel("<b>Achtung bei DTR/RTS-Tastung:</b> Steht im IC-7300 „USB Keying (CW)“ auf DTR oder RTS, "
                       "tastet jedes Programm, das den COM-Port mit gesetztem DTR/RTS öffnet, den Sender. "
-                      "In WSJT-X DX Expedition und WS deshalb „Force Control Lines“ auf Low stellen.")
+                      "In anderen Programmen (z. B. WSJT-X) deshalb „Force Control Lines“ auf Low stellen.")
         warn.setWordWrap(True)
         v.addWidget(warn)
         info = QLabel("CI-V 0x17: Text in Stücken zu höchstens 30 Zeichen, STOP und Esc brechen sofort ab "

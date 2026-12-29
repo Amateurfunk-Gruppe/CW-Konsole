@@ -20,6 +20,7 @@ import os
 import queue
 import re
 import socket
+import shutil
 import subprocess
 import threading
 import time
@@ -388,7 +389,7 @@ class CivPort:
                 if "Zugriff" in t or "Access" in t or "denied" in t.lower() or "PermissionError" in t:
                     if _SCHLIESSEN_HAENGT["an"]:
                         raise CatFehler(HAENGT % self.port_name)
-                    raise CatFehler("%s ist belegt – läuft noch WSJT-X DX Expedition, WS oder rigctld?" % self.port_name)
+                    raise CatFehler("%s ist belegt – läuft noch ein anderes Programm (z. B. WSJT-X, FLRig) oder rigctld?" % self.port_name)
                 if _haengt(t):
                     raise CatFehler(HAENGT % self.port_name)
                 if "FileNotFound" in t or "nicht finden" in t or "cannot find" in t.lower():
@@ -769,7 +770,8 @@ class TastPort:
 # Hamlib rigctld (TCP)
 # ---------------------------------------------------------------------------
 def rigctld_finden():
-    """rigctld aus der WS- bzw. WSJT-X-Installation oder einer Hamlib-Installation suchen (nur lesen)."""
+    """rigctld suchen: Windows in einer WS-/WSJT-X- oder Hamlib-Installation, überall sonst im Suchpfad (Linux:
+    Paket libhamlib-utils) und in den üblichen Ordnern. Es wird nur gelesen."""
     muster = [r"C:\WS\*\bin\rigctld*.exe", r"C:\WS\bin\rigctld*.exe", r"C:\WSJT\*\bin\rigctld*.exe",
               r"C:\Program Files\wsjtx\bin\rigctld*.exe", r"C:\Program Files\hamlib*\bin\rigctld.exe",
               r"C:\Program Files (x86)\hamlib*\bin\rigctld.exe"]
@@ -777,6 +779,12 @@ def rigctld_finden():
         treffer = sorted(glob.glob(m), reverse=True)
         if treffer:
             return treffer[0]
+    gefunden = shutil.which("rigctld")
+    if gefunden:
+        return gefunden
+    for p in ("/usr/bin/rigctld", "/usr/local/bin/rigctld", "/opt/homebrew/bin/rigctld", "/opt/local/bin/rigctld"):
+        if os.path.isfile(p) and os.access(p, os.X_OK):
+            return p
     return None
 
 
@@ -812,8 +820,8 @@ class Rigctld:
                 raise CatFehler("rigctld unter %s:%d antwortet nicht" % (self.host, self.port))
             exe = rigctld_finden()
             if not exe:
-                raise CatFehler("rigctld läuft nicht und wurde nicht gefunden (WS-/WSJT-X-Ordner) – "
-                                "alternativ Einstellungen → Funkgerät → „CI-V direkt“")
+                raise CatFehler("rigctld läuft nicht und wurde nicht gefunden – unter Linux: sudo apt install libhamlib-utils; "
+                                "unter Windows: WSJT-X oder Hamlib installieren. Oder Einstellungen → Funkgerät → „CI-V direkt“")
             if not self.com_port and not self.geraet:
                 raise CatFehler("Kein COM-Port eingestellt (Einstellungen → Funkgerät)")
             args = [exe, "-m", str(self.modell), "-r", self.geraet or self.com_port, "-T", "127.0.0.1", "-t", str(self.port)]
@@ -835,8 +843,15 @@ class Rigctld:
                         raise CatFehler("rigctld hat sofort beendet – ist %s belegt?" % self.com_port)
                     if time.time() > ende:
                         raise CatFehler("rigctld startet nicht")
-        if self.frequenz() is None:
+        try:
+            hz = self.frequenz()
+        except OSError:
+            hz = None
+        if hz is None:
             self.schliessen()
+            if self.geraet:
+                raise CatFehler("FLRig unter %s antwortet nicht – läuft FLRig, ist das Funkgerät dort verbunden und stimmt "
+                                "die Adresse (Einstellungen → Funkgerät)?" % self.geraet)
             raise CatFehler("rigctld antwortet, aber das Funkgerät nicht")
 
     def schliessen(self):

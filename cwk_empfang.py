@@ -73,7 +73,8 @@ def _winmm():
 def geraete():
     """Aufnahmegeräte als Liste von Namen (Reihenfolge = Gerätenummer)."""
     if os.name != "nt":
-        return []
+        import cwk_audio_sd
+        return cwk_audio_sd.eingabe_geraete()
     w = _winmm()
     namen = []
     for i in range(w.waveInGetNumDevs()):
@@ -92,7 +93,8 @@ class WAVEOUTCAPSW(ctypes.Structure):
 def ausgabe_geraete():
     """Wiedergabegeräte (für Senden, Schritt 2) als Liste von Namen."""
     if os.name != "nt":
-        return []
+        import cwk_audio_sd
+        return cwk_audio_sd.ausgabe_geraete()
     w = _winmm()
     namen = []
     for i in range(w.waveOutGetNumDevs()):
@@ -103,9 +105,10 @@ def ausgabe_geraete():
 
 
 def com_ports():
-    """Serielle Schnittstellen (COMx) aus der Windows-Registry."""
+    """Serielle Schnittstellen: Windows aus der Registry (COMx), sonst über pyserial (/dev/ttyUSB0 …)."""
     if os.name != "nt":
-        return []
+        import cwk_audio_sd
+        return cwk_audio_sd.com_ports()
     try:
         import winreg
         k = winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, r"HARDWARE\DEVICEMAP\SERIALCOMM")
@@ -127,6 +130,9 @@ def geraet_finden(name):
         return None, liste
     if not name:
         return 0, liste
+    if os.name != "nt":
+        import cwk_audio_sd
+        return cwk_audio_sd.geraet_index(name, liste), liste
     for i, n in enumerate(liste):
         if n == name or name.startswith(n.rstrip()) or n.startswith(name[:31].rstrip()):
             return i, liste
@@ -200,6 +206,14 @@ class WinMMQuelle:
             pass
 
 
+
+
+def _quelle_fuer(idx, liste):
+    """Aufnahmequelle: Windows winmm, sonst PortAudio (cwk_audio_sd)."""
+    if os.name == "nt":
+        return WinMMQuelle(idx)
+    import cwk_audio_sd
+    return cwk_audio_sd.SdQuelle(liste[idx])
 
 
 class TestQuelle:
@@ -533,7 +547,7 @@ class Empfaenger(QObject):
             self.pc_ton = cwk_ton.Wiedergabe(name)
             self.pc_ton.name = name
             self.pc_ton.lautstaerke = float(lautstaerke)
-            self.meldung.emit("Ton am PC: %s" % (name or "Windows-Standard"))
+            self.meldung.emit("Ton am PC: %s" % (name or ("Windows-Standard" if os.name == "nt" else "Standardgerät")))
         except Exception as ex:
             self.pc_ton = None
             self.log("Ton am PC: %s" % ex)
@@ -870,12 +884,13 @@ class Empfaenger(QObject):
                 self.quelle = TestQuelle(ordner)
                 self.name = TESTQUELLE
             else:
-                if os.name != "nt":
-                    raise OSError("Soundkarten-Empfang gibt es nur unter Windows – bitte die Testquelle wählen")
                 idx, liste = geraet_finden(geraet)
                 if idx is None:
+                    if os.name != "nt" and not liste:
+                        import cwk_audio_sd
+                        cwk_audio_sd._sd()                  # wirft die Meldung, was zu installieren ist
                     raise OSError("Aufnahmegerät nicht gefunden: %s%s" % (geraet or "–", (" · vorhanden: " + ", ".join(liste)) if liste else ""))
-                self.quelle = WinMMQuelle(idx)
+                self.quelle = _quelle_fuer(idx, liste)
                 self.name = liste[idx]
             self.quelle.start()
         except Exception as e:
@@ -941,7 +956,7 @@ class Empfaenger(QObject):
             if idx is None:
                 return None
             try:
-                q = WinMMQuelle(idx)
+                q = _quelle_fuer(idx, liste)
                 q.start()
                 return q
             except Exception:

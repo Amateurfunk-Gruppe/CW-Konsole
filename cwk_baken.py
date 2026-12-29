@@ -247,6 +247,12 @@ def offen_nach(liste):
     return sorted(((k, n, l, km) for k, (n, l, km) in r.items()), key=lambda x: (-x[1], -x[3]))
 
 
+def zehn_meter(liste):
+    """Baken auf 10 m aus der Ferne (über der Nähe-Grenze): (Anzahl, jüngste oder None). Zeigt, ob das Band offen ist."""
+    fern = [d for d in liste if bereich(d.get("hz")) == "10m" and (d.get("km") or 0) >= NAH_KM]
+    return len(fern), (fern[0] if fern else None)
+
+
 def satz(liste):
     """Ein Satz für die Kopfzeile des Fensters – aus den Baken der letzten Stunde."""
     o = offen_nach(liste)

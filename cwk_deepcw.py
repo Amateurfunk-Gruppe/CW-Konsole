@@ -289,14 +289,18 @@ class DeepCw:
     def faellig(self):
         return not self.tot and self.naechster is not None and self.t_ende >= self.naechster
 
-    def schritt(self, ende=False):
-        """Auswerten. Rückgabe: [(Zeit, Zeichen)] – neu und sicher erkannt."""
+    def schritt(self, ende=False, pause=0.0, still=0.0):
+        """Auswerten. Rückgabe: [(Zeit, Zeichen)] – neu und sicher erkannt. pause: Die Station schweigt schon
+        (der eigene Decoder sieht seit „still“ Sekunden kein Element) – dann genügt dieser kürzere Rand in Sekunden,
+        und das letzte Wort wird gleich freigegeben. Liest DeepCW in dieser Stille aber noch Zeichen (Schwund: die
+        Station gibt weiter, nur unter der Schwelle des eigenen Decoders), gilt die Pause nicht – self.pause_ok."""
         if self.tot or len(self.buf) < int(2.0 * RATE):
             return []
         if self.prozess and not self.bereit:
             self.naechster = self.t_ende + 0.5          # Dienst lädt noch – gleich noch einmal
             return []
-        self.naechster = self.t_ende + SCHRITT
+        if not pause or self.naechster is None or self.naechster <= self.t_ende:
+            self.naechster = self.t_ende + SCHRITT      # eine Auswertung in der Pause lässt den Takt, wie er ist
         n = min(len(self.buf), int(FENSTER * RATE))
         a12 = self.buf[-n:]
         t0 = self.t_ende - n / float(RATE)
@@ -315,7 +319,13 @@ class DeepCw:
         except Exception as e:
             self.fehler = "DeepCW: %s" % e
             return []
-        grenze = self.t_ende + 10 if ende else self.t_ende - RAND
+        self.pause_ok = False
+        if pause and not ende:
+            ab = self.t_ende - max(0.0, still - 0.15)
+            self.pause_ok = not any(z.strip() and t0 + t > ab for t, z in erkannt)
+            if not self.pause_ok:
+                pause = 0.0
+        grenze = self.t_ende + 10 if ende else self.t_ende - (pause if pause else RAND)
         start = max(self.fertig_bis, t0 + (0.4 if n >= FENSTER * RATE else 0.0))
         neu = [(t0 + t, z) for t, z in erkannt if start <= t0 + t < grenze]
         self.fertig_bis = max(self.fertig_bis, grenze)
@@ -323,7 +333,7 @@ class DeepCw:
         # Das letzte Wort einer Durchgabe (z. B. „K“, „73“) bleibt sonst zurückgehalten, weil kein Leerzeichen
         # mehr folgt: bei Ende oder nach zwei Auswertungen ohne neue Zeichen freigeben
         self.halt_still = 0 if neu else getattr(self, "halt_still", 0) + 1
-        if getattr(self, "halt", None) and (ende or self.halt_still >= 2):
+        if getattr(self, "halt", None) and (ende or pause or self.halt_still >= 2):
             out.extend(self._betriebszeichen([(self.halt[-1][0], " ")]))
             self.halt_still = 0
         return out

@@ -237,6 +237,7 @@ class Anwendung(QObject):
         f.dupe_pruefer = self._dupe
         f.gearbeitet_pruefer = self._gearbeitet
         f.rbn_quelle = self._rbn_stationen
+        f.signal_quelle = self.decoder.signal_guete
         f.logcalls_quelle = self._log_rufzeichen
         f.senden_pruefer = self._senden               # Contest-Tasten: senden und erfahren, ob es angenommen wurde
         f.tipp_pruefer = self._tippen                 # beim Tippen mitsenden
@@ -1859,7 +1860,7 @@ class Anwendung(QObject):
         alt = dict(self.e.m)
         reiter, self.f.einst_reiter = getattr(self.f, "einst_reiter", None), None
         d = cwk_einst.EinstellungenDialog(self.e, self.f, [g for g in cwk_empfang.alle_geraete()],
-                                          cwk_empfang.com_ports() if os.name == "nt" else [], reiter=reiter)
+                                          cwk_empfang.com_ports(), reiter=reiter)
         if d.exec_() != d.Accepted:
             return
         e = self.e

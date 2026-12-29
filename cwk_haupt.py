@@ -492,7 +492,10 @@ class StationTafel(QFrame):
         self.abgleich.setToolTip("Das gelesene Rufzeichen weicht nur in einem Zeichen (oder einem Punkt/Strich) von einem\n"
                                  "bekannten ab: vom Reverse Beacon Network nahe deiner Frequenz, öfter im Empfang gelesen\n"
                                  "oder im Logbuch. Klick auf das Rufzeichen: in das Feld CALL übernehmen.\n"
-                                 "Von selbst wird nichts geändert – entscheiden musst du.")
+                                 "Von selbst wird nichts geändert – entscheiden musst du.\n\n"
+                                 "„passt besser zum Signal“: Die Tastung dieses Rufzeichens stimmt mit dem empfangenen\n"
+                                 "Signal besser überein als die des gelesenen. „Passt zum Signal“: Es wurde noch kein\n"
+                                 "Rufzeichen gelesen, aber eine RBN-Station auf dieser Frequenz stimmt mit dem Signal überein.")
         self.abgleich.linkActivated.connect(lambda c: self.uebernehmen.emit(c))
         self.abgleich.setVisible(False)
         ziel.addWidget(self.abgleich)
@@ -619,7 +622,7 @@ class StationTafel(QFrame):
     def abgleich_neu(self, *_):
         """Zeile „Meinst du …?“ für die gezeigte Station neu bestimmen (neue RBN-Meldungen, neuer Empfang)."""
         liste = []
-        if self._call and self.abgleich_pruefer is not None:
+        if self.abgleich_pruefer is not None:
             try:
                 liste = self.abgleich_pruefer(self._call) or []
             except Exception:
@@ -630,7 +633,8 @@ class StationTafel(QFrame):
         teile = ["<a href='%s' style='color:%s; font-weight:bold'>%s</a> (%s)" % (html.escape(c), "#fff3b0" if F.dunkel() else "#7c2d12",
                                                                                       html.escape(c), html.escape(info))
                  for c, _q, info in liste]
-        text = "Meinst du %s?" % " oder ".join(teile)
+        # ohne gelesenes Rufzeichen: eine RBN-Station auf dieser Frequenz, deren Rufzeichen zum Signal passt
+        text = ("Meinst du %s?" if self._call else "Passt zum Signal: %s") % " oder ".join(teile)
         if text != self.abgleich.text():
             self.abgleich.setText(text)
         self.abgleich.setVisible(True)
@@ -2568,6 +2572,7 @@ class Hauptfenster(QMainWindow):
             if knopf is self.k_baken:
                 self.reiter.setTabText(nr, knopf.text())
                 self.reiter.setTabToolTip(nr, knopf.toolTip())
+                self.reiter.setTabTextColor(nr, QColor("#2e8b3d") if "10 m offen" in knopf.text() else QColor())
             elif knopf is self.k_ueben:
                 an = knopf.isChecked()
                 self.reiter.setTabText(nr, "ÜBEN" if an else "Üben")
@@ -3006,6 +3011,7 @@ class Hauptfenster(QMainWindow):
         self.tafel.schon_pruefer = self._schon_gearbeitet
         self.tafel.abgleich_pruefer = self._rufzeichen_abgleich
         self.rbn_quelle = None                # Funktion() → RBN-Stationen [(Rufzeichen, Skimmer, kHz, Zeit)]
+        self.signal_quelle = None             # Funktion(gelesen, [Rufzeichen]) → {Rufzeichen: Übereinstimmung mit dem Signal}
         self.logcalls_quelle = None           # Funktion() → Rufzeichen im Logbuch (frozenset)
         self.qrz = cwk_qrz.Qrz(self.e, "CW-Konsole %s" % VERSION)
         self.qrz.daten.connect(self._qrz_da)
@@ -5879,7 +5885,7 @@ class Hauptfenster(QMainWindow):
                 self._tastung_tafel()
                 self.qrz.abfragen(call)
                 gezeigt = True
-        if not gezeigt and self.tafel._call and time.time() - getattr(self, "_abgleich_t", 0.0) >= 0.5:
+        if not gezeigt and time.time() - getattr(self, "_abgleich_t", 0.0) >= (0.5 if self.tafel._call else 1.5):
             self._abgleich_t = time.time()    # dieselbe Station: vielleicht ist ein Rufzeichen inzwischen öfter gelesen
             self.tafel.abgleich_neu()
         self._bake_pruefen(rx)
@@ -5906,8 +5912,29 @@ class Hauptfenster(QMainWindow):
             for c, n, khz, t in self.rbn_quelle():
                 if abs(khz * 1000.0 - hz) <= self.ABGLEICH_HZ and jetzt - t <= self.ABGLEICH_ALTER:
                     rbn.append((c, n, khz, jetzt - t))
+        signal = getattr(self, "signal_quelle", None)
+        if not call:
+            # Noch kein Rufzeichen gelesen (schwaches Signal, Schwund): Passt eine der RBN-Stationen auf dieser Frequenz
+            # zu dem, was gerade gesendet wird?
+            if signal is None or not rbn:
+                return []
+            try:
+                kand = cwk_text.abgleich_kandidaten("", rbn, None, (), mein)
+                return cwk_text.signal_stationen(signal("", sorted(kand)), kand)
+            except Exception:
+                return []
         log = self.logcalls_quelle() if self.logcalls_quelle is not None else frozenset()
-        return cwk_text.rufzeichen_vorschlag(call, rbn, self._rx_woerter_zaehlen(), log, mein)
+        zaehl = self._rx_woerter_zaehlen()
+        vor = cwk_text.rufzeichen_vorschlag(call, rbn, zaehl, log, mein)
+        if signal is None:
+            return vor
+        try:
+            kand = cwk_text.abgleich_kandidaten(call, rbn, zaehl, log, mein)
+            if not kand:
+                return vor
+            return cwk_text.rufzeichen_vorschlag_signal(call, vor, signal(call.upper(), [call.upper()] + sorted(kand)), kand)
+        except Exception:
+            return vor
 
     def _contest_rx(self, text):
         """Contest: was vom Haupt-Decoder kommt, auswerten –
@@ -6270,10 +6297,22 @@ class Hauptfenster(QMainWindow):
 
     def _baken_knopf(self):
         n = self.baken.anzahl(3600)
-        self.k_baken.setText("Baken (%d)" % n if n else "Baken")
-        self.k_baken.setToolTip("Gehörte Baken: wohin ist das Band offen?\n"
-                                + ("In der letzten Stunde %d Bake%s gehört." % (n, "" if n == 1 else "n") if n
-                                   else "In der letzten Stunde keine Bake gehört – 10 m: 28.190 bis 28.300 kHz absuchen."))
+        liste = self.baken.liste(3600, self.e.get("MeinLocator", ""))
+        z, j = cwk_baken.zehn_meter(liste)
+        text = "Baken (%d)" % n if n else "Baken"
+        if z:
+            text += " · 10 m offen"
+        self.k_baken.setText(text)
+        self.k_baken.setStyleSheet("font-weight: bold; color: #2e8b3d;" if z else "")
+        tip = ("Gehörte Baken: wohin ist das Band offen?\n"
+               + ("In der letzten Stunde %d Bake%s gehört." % (n, "" if n == 1 else "n") if n
+                  else "In der letzten Stunde keine Bake gehört – 10 m: 28.190 bis 28.300 kHz absuchen."))
+        if z:
+            tip += "\n10 m ist offen: %d Bake%s aus der Ferne in der letzten Stunde, zuletzt %s (%s)." % (
+                z, "" if z == 1 else "n", j.get("anzeige") or j["call"], cwk_baken._alter_text(j["alter"]))
+        elif n:
+            tip += "\nAuf 10 m war in der letzten Stunde keine Bake aus der Ferne zu hören."
+        self.k_baken.setToolTip(tip)
         if getattr(self, "_tat_reiter", None):
             self._reiter_zustand()
 
