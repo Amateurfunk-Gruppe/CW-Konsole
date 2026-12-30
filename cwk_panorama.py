@@ -433,6 +433,28 @@ class Panorama(QFrame):
         except Exception:
             pass
 
+    # ---------- Sparbetrieb: seltener neu zeichnen ----------
+    bild_abstand = 0.0                       # Sekunden zwischen zwei Bildern (0: jedes Mal zeichnen)
+
+    def update(self, *a):
+        """Wie QWidget.update – im Sparbetrieb aber höchstens ein Bild je bild_abstand. Das Zeichnen kostet die meiste
+        Rechenzeit; eine ausgelassene Anforderung wird nachgeholt, damit das letzte Bild immer stimmt."""
+        ab = self.bild_abstand
+        if ab > 0.0 and not a:
+            t = time.monotonic()
+            if t - getattr(self, "_bild_zuletzt", 0.0) < ab:
+                if not getattr(self, "_bild_offen", False):
+                    self._bild_offen = True
+                    QTimer.singleShot(int(ab * 1000), self._bild_nachholen)
+                return
+            self._bild_zuletzt = t
+        QFrame.update(self, *a)
+
+    def _bild_nachholen(self):
+        self._bild_offen = False
+        self._bild_zuletzt = time.monotonic()
+        QFrame.update(self)
+
     def zeile(self, von, bis, daten, art=None, jetzt=None):
         """Eine Zeile vom Funkgerät: Kanten in Hz, Pegel 0..160; art: Betrieb des Scopes (0 Mitte ± Spanne,
         1 feste Kanten). jetzt: Uhrzeit dieser Zeile (sonst die Uhr)."""

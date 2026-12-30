@@ -186,8 +186,13 @@ class Anwendung(QObject):
             log("Übungslog-Reiter nicht verfügbar: %s" % ex)
         try:
             import cwk_qrzseite
-            self.qrzseite = cwk_qrzseite.QrzSeite(lambda: self.e["MeinRufzeichen"])
+            self.qrzseite = cwk_qrzseite.QrzSeite(lambda: self.e["MeinRufzeichen"], einst=self.e)
             f.seite_hinzu("QRZ", self.qrzseite, "QRZ.com-Logbuch eines Rufzeichens ansehen (Rufzeichen eingeben, Anzeigen)")
+            if cwk_qrzseite.VORFALL == "absturz":
+                log("Web-Ansicht: beim letzten Mal abgestürzt – jetzt: %s" % cwk_qrzseite.STUFE)
+                QTimer.singleShot(1500, lambda: f.text_anhaengen(
+                    "Die CW-Konsole ist beim letzten Mal abgestürzt, als der Reiter QRZ seine Web-Ansicht zeigte. "
+                    "Die Web-Ansicht läuft jetzt so: %s." % cwk_qrzseite.STUFE_TEXT.get(cwk_qrzseite.STUFE, cwk_qrzseite.STUFE), "info"))
         except Exception as ex:
             log("QRZ-Reiter nicht verfügbar: %s" % ex)
         self.kalender = None
@@ -222,6 +227,7 @@ class Anwendung(QObject):
         em.spur.connect(f.wasserfall.spur)
         f.palette_setzen(self.e.get("WasserfallPalette", "klassisch"), merken=False)
         f.ansicht_setzen(bool(self.e.get("Wasserfall3D", False)), merken=False)
+        self._sparbetrieb(bool(self.e.get("Sparbetrieb", False)))
         f.wasserfall.schaerfe_setzen(self.e.get("WasserfallScharf", True))
         f.wasserfall.spur_zeigen(self.e.get("DecoderSpur", True))
         em.laeuft_sig.connect(self._empfang_status)
@@ -1912,6 +1918,8 @@ class Anwendung(QObject):
             self.f.qrz.zugang_neu()
         if e["Decoder"] != alt.get("Decoder"):
             self.empf.befehl("modus_setzen", e["Decoder"])
+        if bool(e.get("Sparbetrieb", False)) != bool(alt.get("Sparbetrieb", False)):
+            self._sparbetrieb(bool(e.get("Sparbetrieb", False)), wechsel=True)
         if _mitleser(e) != _mitleser(alt):
             self.empf.befehl_intern("mitleser_setzen", _mitleser(e))
         if bool(e.get("UnsicherPunkt")) != bool(alt.get("UnsicherPunkt")):
@@ -1924,6 +1932,35 @@ class Anwendung(QObject):
             if e.get("TonGeraet", "") != alt.get("TonGeraet", "") and e.get("TonAn"):
                 self.empf.befehl_intern("pc_ton", False)
                 self.empf.befehl_intern("pc_ton", True, e.get("TonGeraet", ""), int(e.get("TonLautstaerke", 50)) / 100.0)
+
+    def _sparbetrieb(self, an, wechsel=False):
+        """Sparbetrieb für ältere Rechner: Wasserfall und Band-Spektrum seltener zeichnen. Beim Ein- und Ausschalten
+        (wechsel) außerdem Mehrfach-Decoder, DeepCW und 3D abstellen bzw. den Stand von vorher wiederherstellen."""
+        abstand = 0.1 if an else 0.0
+        self.f.wasserfall.bild_abstand = abstand
+        self.f.wasserfall.grund_jede = 4 if an else 1
+        self.f.panorama.bild_abstand = abstand
+        if not wechsel:
+            return
+        e = self.e
+        if an:
+            e["SparVorher"] = {"Mehrfach": bool(e.get("Mehrfach", True)), "Decoder": e["Decoder"],
+                               "Wasserfall3D": bool(e.get("Wasserfall3D", False))}
+            ziel = {"Mehrfach": False, "Decoder": "eigen", "Wasserfall3D": False}
+        else:
+            ziel = e.get("SparVorher") or {}
+            e["SparVorher"] = None
+        if "Mehrfach" in ziel and self.f.k_mehr.isChecked() != bool(ziel["Mehrfach"]):
+            self.f.k_mehr.setChecked(bool(ziel["Mehrfach"]))       # schaltet auch den Decoder und merkt es sich
+        if ziel.get("Decoder") in ("auto", "eigen", "deepcw") and ziel["Decoder"] != e["Decoder"]:
+            e["Decoder"] = ziel["Decoder"]
+            self.empf.befehl("modus_setzen", e["Decoder"])
+        if "Wasserfall3D" in ziel and bool(ziel["Wasserfall3D"]) != bool(self.f.ansicht_3d):
+            self.f.ansicht_setzen(bool(ziel["Wasserfall3D"]))
+        e.speichern()
+        log("Sparbetrieb %s" % ("ein" if an else "aus"))
+        self.f.statusBar().showMessage("Sparbetrieb ein: Wasserfall wird seltener gezeichnet, Mehrfach-Decoder, DeepCW und 3D aus."
+                                       if an else "Sparbetrieb aus: Einstellungen wie vorher.", 6000)
 
     # ---------- Fenster ----------
     def _fenster_laden(self):

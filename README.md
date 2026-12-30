@@ -45,6 +45,8 @@ Entwickelt von Dietmar, DN9REH.
 - EMPFANG (Knopf in der Kopfzeile des Klartexts, links von GOOGLE): das linke Feld schließen – dann steht nur
   der KLARTEXT da, über die ganze Breite, GEHÖRT darüber.
   Eines der beiden Felder bleibt immer offen: wird das letzte geschlossen, geht das andere auf
+- Sparbetrieb für ältere Rechner (Einstellungen → Darstellung): Wasserfall und Band-Spektrum werden seltener
+  gezeichnet, Mehrfach-Decoder, DeepCW und 3D sind aus; die Rufzeichen aus dem RBN bleiben. Haken heraus: wie vorher.
 - ÜBERSETZEN: Feld KLARTEXT rechts neben dem Empfang – jeder Durchgang (auch der eigene) als deutscher Satz in
   der Farbe der Station, z. B. „CQ CQ CQ DE DN9REH PSE K“ → „Allgemeiner Anruf an alle Stationen von DN9REH,
   bitte kommen“; der Empfang bleibt dabei unverändert. Übersetzt wird stückweise: was einmal dasteht, bleibt

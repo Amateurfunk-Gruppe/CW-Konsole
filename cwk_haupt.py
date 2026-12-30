@@ -6664,9 +6664,12 @@ class Hauptfenster(QMainWindow):
 def app_vorbereiten(argv, thema="hell"):
     if QApplication.instance() is None:
         try:
-            QApplication.setAttribute(Qt.AA_ShareOpenGLContexts)   # verlangt die Web-Ansicht (Reiter QRZ)
+            cwk_qrzseite.start_vorbereiten()       # Grafik-Einstellung für die Web-Ansicht (Reiter QRZ), Schutz vor Absturz
         except Exception:
-            pass
+            try:
+                QApplication.setAttribute(Qt.AA_ShareOpenGLContexts)
+            except Exception:
+                pass
     app = QApplication.instance() or QApplication(argv)
     app.setStyle(QStyleFactory.create("Fusion"))
     f = QFont()

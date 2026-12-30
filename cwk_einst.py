@@ -45,6 +45,7 @@ VORGABE = {
     "TonAn": False, "TonGeraet": "", "TonLautstaerke": 50,
     "TonFilterAn": False, "TonFilterBreite": 150, "TonGlaettung": 30, "FilterFensterPos": None,
     "Berichtigen": True, "Uebersetzen": False, "EmpfangFeld": True, "DecoderEmpf": 1, "BandAn": True, "Klartext": True, "SofortSenden": True, "TexteStand": 1,
+    "Sparbetrieb": False, "SparVorher": None, "WebAnsicht": "auto", "WebGeprueft": "", "WebAbsturz": None,
     "Wasserfall": "waagerecht", "WasserfallFilter": True, "WasserfallScharf": True, "DecoderSpur": True, "WasserfallPalette": "klassisch", "Wasserfall3D": False,
     "DecoderBreite": 2, "DecoderGlatt": 0,
     "Lizenzklasse": "N", "Baukasten": None, "QrzBenutzer": "", "QrzPasswort": "",
@@ -625,6 +626,16 @@ class EinstellungenDialog(QDialog):
         zeile.addWidget(self.upd_start, 1)
         zeile.addWidget(self.upd_jetzt)
         fl.addRow(zeile)
+        self.spar = QCheckBox("Sparbetrieb für ältere Rechner (weniger Rechenzeit)")
+        self.spar.setChecked(bool(self.e.get("Sparbetrieb", False)))
+        self.spar.setToolTip("Für Rechner, die mit der CW-Konsole nicht mitkommen:\n"
+                             "– Wasserfall und Band-Spektrum werden seltener neu gezeichnet (das Zeichnen kostet die meiste Rechenzeit),\n"
+                             "– der Mehrfach-Decoder ist aus (die Rufzeichen aus dem RBN bleiben),\n"
+                             "– es liest nur der eigene Decoder (ohne DeepCW),\n"
+                             "– das Band-Spektrum steht auf NORMAL statt 3D.\n"
+                             "Mehrfach, Decoder und 3D lassen sich danach einzeln wieder einschalten.\n"
+                             "Haken heraus: die Einstellungen von vorher gelten wieder.")
+        fl.addRow(self.spar)
         self.wf_richtung = QComboBox()
         self.wf_richtung.addItem("waagerecht – die Zeit läuft von rechts nach links", "waagerecht")
         self.wf_richtung.addItem("senkrecht – die Zeit läuft von oben nach unten", "senkrecht")
@@ -1003,6 +1014,7 @@ class EinstellungenDialog(QDialog):
         e["Sprache"] = self.sprache.currentData() or "de"
         e["UpdateBeimStart"] = self.upd_start.isChecked()
         e["Schrift"] = self.schrift.value()
+        e["Sparbetrieb"] = self.spar.isChecked()
         e["Wasserfall"] = self.wf_richtung.currentData()
         e["WasserfallFilter"] = self.wf_filter.isChecked()
         e["WasserfallScharf"] = self.wf_scharf.isChecked()

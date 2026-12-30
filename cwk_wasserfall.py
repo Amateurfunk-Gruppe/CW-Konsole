@@ -9,7 +9,9 @@ gleiche Palette, gleiche Bildzeilen-Technik, aber für CW eingerichtet:
   Klick auf die Kopfzeile eines Kästchens macht die Station zur Zielstation (zielGewaehlt).
 - zwei Ausrichtungen: waagerecht (Frequenz senkrecht, Zeit läuft von rechts nach links – Vorgabe) oder senkrecht
   (Frequenz waagerecht, Zeit läuft von oben nach unten)."""
-from PyQt5.QtCore import QPoint, QRectF, Qt, pyqtSignal
+import time
+
+from PyQt5.QtCore import QPoint, QRectF, Qt, QTimer, pyqtSignal
 from PyQt5.QtGui import QColor, QFont, QImage, QPainter, QPen, QPolygon
 from PyQt5.QtWidgets import QFrame
 
@@ -381,6 +383,28 @@ class Wasserfall(QFrame):
         ptr.setsize(w * 4)
         np.frombuffer(ptr, dtype=np.uint32)[:] = zeile
 
+    # ---------- Sparbetrieb: seltener neu zeichnen ----------
+    bild_abstand = 0.0                       # Sekunden zwischen zwei Bildern (0: jedes Mal zeichnen)
+
+    def update(self, *a):
+        """Wie QWidget.update – im Sparbetrieb aber höchstens ein Bild je bild_abstand. Das Zeichnen kostet die meiste
+        Rechenzeit; eine ausgelassene Anforderung wird nachgeholt, damit das letzte Bild immer stimmt."""
+        ab = self.bild_abstand
+        if ab > 0.0 and not a:
+            t = time.monotonic()
+            if t - getattr(self, "_bild_zuletzt", 0.0) < ab:
+                if not getattr(self, "_bild_offen", False):
+                    self._bild_offen = True
+                    QTimer.singleShot(int(ab * 1000), self._bild_nachholen)
+                return
+            self._bild_zuletzt = t
+        QFrame.update(self, *a)
+
+    def _bild_nachholen(self):
+        self._bild_offen = False
+        self._bild_zuletzt = time.monotonic()
+        QFrame.update(self)
+
     def samples(self, pcm):
         """Neue Abtastwerte (int16 oder float, 12 kHz) – erzeugt neue Bildzeilen."""
         if np is None:
@@ -416,18 +440,22 @@ class Wasserfall(QFrame):
         """Spektrum (dB je Bin) → Farbwerte an den Frequenzen f (Helligkeit nach dem Grundpegel)."""
         hz_bin = RATE / float(self.NFFT)
         werte = np.interp(f / hz_bin, np.arange(len(db)), db)
-        self._grund_messen(db)
+        # Sparbetrieb: den Grundpegel nicht in jeder Spalte neu messen (er ändert sich langsam)
+        jede = max(1, int(getattr(self, "grund_jede", 1)))
+        self._grund_n = getattr(self, "_grund_n", 0) + 1
+        if jede == 1 or self.grund is None or self._grund_n % jede == 0:
+            self._grund_messen(db, jede)
         v = np.clip((werte - self.grund) * 7.5 + 20 + self.verstaerkung * 4, 0, 255).astype(int)
         return self.lut_np[v]
 
-    def _grund_messen(self, db):
+    def _grund_messen(self, db, mal=1):
         """Grundpegel im Durchlassbereich des Funkgeräts (schmales CW-Filter: außerhalb ist fast Stille – sonst
         würde das ganze Filter rot). Das Langzeitspektrum zeigt, wo das Filter durchlässt; es folgt einem
         Filterwechsel am Funkgerät in etwa einer Viertelsekunde, und ein Sprung im Grundpegel (andere Bandbreite,
         Regelung) wird sofort übernommen – sonst stünde nach dem Umschalten sekundenlang eine rote Fläche da."""
         hz_bin = RATE / float(self.NFFT)
         p = 10 ** (db / 10.0)
-        self.lang = p if getattr(self, "lang", None) is None or len(self.lang) != len(p) else (1.0 - 0.1 * self.hop / 300.0) * self.lang + 0.1 * self.hop / 300.0 * p
+        self.lang = p if getattr(self, "lang", None) is None or len(self.lang) != len(p) else (1.0 - min(1.0, mal * 0.1 * self.hop / 300.0)) * self.lang + min(1.0, mal * 0.1 * self.hop / 300.0) * p
         a, b = int(200 / hz_bin), int(2800 / hz_bin)
         # Durchlass in dieser Zeile selbst: alles bis 25 dB unter den stärksten 5 % (außerhalb des Filters ist es
         # viel leiser) – so stimmt der Grundpegel sofort, auch gleich nach einem Filterwechsel
@@ -437,10 +465,13 @@ class Wasserfall(QFrame):
         if self.grund is None or abs(grund - self.grund) > 6.0:
             self.grund = grund
         else:
-            self.grund = (1.0 - 0.03 * self.hop / 300.0) * self.grund + 0.03 * self.hop / 300.0 * grund
-        self._zaehler_bereich = getattr(self, "_zaehler_bereich", 0) + 1
-        if self.auto_bereich and self._zaehler_bereich % (6000 // self.hop) == 0:
-            self._bereich_pruefen()
+            k = min(1.0, mal * 0.03 * self.hop / 300.0)
+            self.grund = (1.0 - k) * self.grund + k * grund
+        self._zaehler_bereich = getattr(self, "_zaehler_bereich", 0) + mal
+        if self._zaehler_bereich >= 6000 // self.hop:
+            self._zaehler_bereich = 0
+            if self.auto_bereich:
+                self._bereich_pruefen()
 
     # ---------- Frequenzbereich an das Filter des Funkgeräts anpassen ----------
     MIN_SPANNE = 300.0
